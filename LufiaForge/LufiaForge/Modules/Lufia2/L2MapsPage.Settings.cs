@@ -26,6 +26,7 @@ public partial class L2MapsPage
         try
         {
             LoadGraphicsChoices();
+            LoadColourCycles();
             MapWidth = _edit?.Width ?? 0; MapHeight = _edit?.Height ?? 0;
             OnPropertyChanged(nameof(GroundParallax));
             UpdateTestStartNote();
@@ -75,10 +76,80 @@ public partial class L2MapsPage
         if (L2MapEdit.Same(before, _edit.Save())) return;
         _history.Add((before, "changing the graphics")); _redo.Clear();
         _stats.Clear();
+        _loadingSettings = true;
+        try { LoadColourCycles(); } finally { _loadingSettings = false; }
         ReloadBlocks(); Refresh();
         Status = $"The map is drawn with the graphics of {GraphicsChoices[value].Split("   ")[0]} now: their blocks, tiles, colours and animations (written with the map; Undo takes it back). " +
                  "The map keeps its block numbers, so on other blocks it looks scrambled until you paint it again. " +
                  "To keep this map's look and paint with other graphics' blocks too, pick them under Blocks, From.";
+    }
+
+    // colour cycling: the colours the game changes over and over on the map (lamps, water, glows). each set was made
+    // for some maps' colours, so a map that got one made for another place (like the Jeros' Story F3, which had the one
+    // of maps EA/EB) shows a door step or a wall flashing in the game. the editor draws the map still either way
+    public ObservableCollection<string> ColourCycleChoices { get; } = new();
+    private readonly List<int> _colourCycles = new();
+    [ObservableProperty] private int _colourCycleChoice = -1;
+    [ObservableProperty] private string _colourCycleNote = "";
+    [ObservableProperty] private bool _colourCycleWarns;
+
+    private void LoadColourCycles()
+    {
+        ColourCycleChoices.Clear(); _colourCycles.Clear();
+        if (_rom == null || _edit == null || _edit.IsWorld) { ColourCycleChoice = -1; ColourCycleNote = ""; ColourCycleWarns = false; return; }
+        var users = OtherMaps().GroupBy(m => (int)_rom.ReadByte(L2Maps.ColourAnimAt(_rom, m))).ToDictionary(g => g.Key, g => g.ToList());
+        for (int cycle = 0; cycle <= L2ChestLooks.ColourAnimCount; cycle++)
+        {
+            string who = !users.TryGetValue(cycle, out var maps) ? "no map of the game has it"
+                : $"as on {NameOf(maps[0])}" + (maps.Count > 1 ? $" and {maps.Count - 1} other map{(maps.Count == 2 ? "" : "s")}" : "");
+            _colourCycles.Add(cycle);
+            ColourCycleChoices.Add(cycle == 0 ? "Off: no colours cycle" : $"Cycle {cycle}   ({who})");
+        }
+        int mine = _edit.ColourAnimIndex;
+        if (!_colourCycles.Contains(mine)) { _colourCycles.Add(mine); ColourCycleChoices.Add($"Cycle {mine}   (not one the game has)"); }
+        ColourCycleChoice = _colourCycles.IndexOf(mine);
+        UpdateColourCycleNote();
+    }
+
+    private IEnumerable<int> OtherMaps() =>
+        _rom == null || _edit == null ? Enumerable.Empty<int>()
+            : Enumerable.Range(2, L2Maps.Count(_rom) - 2).Where(m => m != _edit.MapId && !L2NewMaps.IsFree(_rom, m));
+
+    // which spots of this map the picked cycle changes, and a warning when no map of the game with these colours
+    // (palette set) cycles them like that
+    private void UpdateColourCycleNote()
+    {
+        ColourCycleWarns = false;
+        if (_rom == null || _edit == null || _edit.IsWorld) { ColourCycleNote = ""; return; }
+        int cycle = _edit.ColourAnimIndex;
+        if (cycle == 0) { ColourCycleNote = "No colours change on this map in the game."; return; }
+        var spots = L2Maps.CyclingSpots(_rom, _edit.ForDrawing, cycle);
+        if (spots.Count == 0) { ColourCycleNote = "Nothing on this map uses the colours this cycle changes, so nothing flashes."; return; }
+        string where = string.Join(", ", spots.Take(6).Select(s => $"block {s.Block:X3} at ({s.X},{s.Y})")) + (spots.Count > 6 ? $" and {spots.Count - 6} more" : "");
+        if (!L2Maps.CycleMadeForOthers(_rom, _edit.MapId, _edit.BlockSetIndex, _edit.PaletteSetIndex, cycle, out var madeFor))
+        {
+            ColourCycleNote = $"In the game these spots change colour over and over: {where}.";
+            return;
+        }
+        ColourCycleWarns = true;
+        ColourCycleNote = $"This cycle was made for other graphics ({NameOf(madeFor)}'s), so in the game these spots flash colours they shouldn't have: " +
+                          $"{where}. Pick \"Off\", or the cycle of a map with the same graphics, unless you want them to flash.";
+    }
+
+    partial void OnColourCycleChoiceChanged(int value)
+    {
+        if (_loadingSettings || _edit == null || value < 0 || value >= _colourCycles.Count) return;
+        int cycle = _colourCycles[value];
+        if (cycle == _edit.ColourAnimIndex) return;
+        var before = _edit.Save();
+        _edit.ColourAnimIndex = cycle;
+        _history.Add((before, cycle == 0 ? "turning the colour cycling off" : "changing the colour cycling")); _redo.Clear();
+        _loadingSettings = true;
+        try { LoadGraphicsChoices(); } finally { _loadingSettings = false; }
+        UpdateColourCycleNote();
+        UpdateUndoState();
+        Status = (cycle == 0 ? "No colours cycle on this map now" : $"The map has colour cycle {cycle} now") +
+                 " (written with the map; Undo takes it back). The editor draws the map still either way: Test in the game shows it.";
     }
 
     // on = the ground layer scrolls as a parallax background far below (the game's mountains, towers and Shrine of Daos

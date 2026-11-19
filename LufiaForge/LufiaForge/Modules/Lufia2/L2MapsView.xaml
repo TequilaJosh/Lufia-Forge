@@ -596,6 +596,18 @@
                                           ToolTip="Draw this map with the graphics of other maps: their blocks, tiles, colours and animations together (edit the colours in Graphics > Map palettes). To keep this map's look and add other graphics' blocks to it, use Blocks, From."/>
                                 <CheckBox Content="Ground layer is a far-off background (parallax)" IsChecked="{Binding GroundParallax}" Style="{StaticResource GdCheck}" Margin="0,6,0,0"
                                           ToolTip="On the game's mountains, towers and Shrine of Daos floors the ground layer scrolls slower than the rest, as a drop far below the ledges. Leave it off for a town or any flat map: on, the ground shows out of line with the walls in the game (the editor draws it in place either way)."/>
+                                <TextBlock Text="Colour cycling" Style="{StaticResource GdFieldLabel}" Margin="0,8,0,2"/>
+                                <ComboBox Style="{StaticResource GdCombo}" Width="Auto" HorizontalAlignment="Stretch" ItemsSource="{Binding ColourCycleChoices}" SelectedIndex="{Binding ColourCycleChoice}"
+                                          ToolTip="Colours the game changes over and over on this map: lamps, water, glowing floors. Each cycle was made for some maps' colours, on other graphics it makes the wrong things flash. The editor draws the map still, Test in the game shows it."/>
+                                <TextBlock Text="{Binding ColourCycleNote}" TextWrapping="Wrap" Margin="0,3,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource GdHint}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ColourCycleWarns}" Value="True"><Setter Property="Foreground" Value="#FFFF6060"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
 
                                 <TextBlock Text="Size" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
                                 <StackPanel Orientation="Horizontal">

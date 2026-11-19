@@ -203,6 +203,61 @@ public static class L2Maps
         return palettes;
     }
 
+    // the cells of map whose block has pixels colour animation record colourAnim changes (they glow or flicker in the
+    // game, the editor draws them still). checked in BizHawk on the Jeros' Story F3: record 17 (made for maps EA/EB)
+    // turned its door step pink and back, these found that step and the door above it
+    public static List<(int Layer, int X, int Y, int Block)> CyclingSpots(RomBuffer rom, Map map, int colourAnim)
+    {
+        var spots = new List<(int, int, int, int)>();
+        var cycling = L2ChestLooks.CyclingColoursOf(rom, colourAnim);
+        if (!cycling.Any(c => c)) return spots;
+        byte[] blockSet = L2Rom.ReadFile(rom, map.BlockSet), tiles = L2Rom.ReadFile(rom, map.TileSet);
+        int blockCount = blockSet.Length >= 4 ? (short)(blockSet[2] | blockSet[3] << 8) : 0;
+        var blockCycles = new Dictionary<int, bool>();
+        bool Cycles(int block)
+        {
+            if (blockCycles.TryGetValue(block, out bool known)) return known;
+            bool any = false;
+            for (int quarter = 0; quarter < 4 && !any; quarter++)
+            {
+                int word = blockSet[0x10 + block * 8 + quarter * 2] | blockSet[0x10 + block * 8 + quarter * 2 + 1] << 8;
+                int tileAt = (word & 0x3FF) * 32, palette = word >> 10 & 7;
+                if (tileAt + 32 > tiles.Length) continue;
+                for (int r = 0; r < 8 && !any; r++)
+                    for (int bit = 0; bit < 8 && !any; bit++)
+                    {
+                        int colourIndex = (tiles[tileAt + r * 2] >> bit & 1) | (tiles[tileAt + r * 2 + 1] >> bit & 1) << 1 |
+                                          (tiles[tileAt + 0x10 + r * 2] >> bit & 1) << 2 | (tiles[tileAt + 0x11 + r * 2] >> bit & 1) << 3;
+                        any = colourIndex != 0 && cycling[palette * 16 + colourIndex];
+                    }
+            }
+            return blockCycles[block] = any;
+        }
+        for (int layerIndex = 0; layerIndex < map.Layers.Length; layerIndex++)
+        {
+            var layer = map.Layers[layerIndex];
+            for (int i = 0; i < layer.Blocks.Length; i++)
+            {
+                int block = layer.Blocks[i];
+                if (block != 0 && block < blockCount && 0x10 + block * 8 + 8 <= blockSet.Length && Cycles(block))
+                    spots.Add((layerIndex, i % layer.Width, i / layer.Width, block));
+            }
+        }
+        return spots;
+    }
+
+    // true when colour cycle n on map (drawn with block set blockSet and palette set paletteSet) was made for other
+    // graphics: the game's maps that have it (00-F1, not this one) all use another block set and other colours.
+    // madeFor = the first of them. a cycle no other map of the game has counts as fine (nothing to compare with).
+    // none of the game's own maps comes out true
+    public static bool CycleMadeForOthers(RomBuffer rom, int map, int blockSet, int paletteSet, int cycle, out int madeFor)
+    {
+        var users = Enumerable.Range(2, L2NewMaps.GameCount - 2).Where(m => m != map && rom.ReadByte(ColourAnimAt(rom, m)) == cycle).ToList();
+        madeFor = users.FirstOrDefault(-1);
+        return cycle != 0 && users.Count > 0 &&
+               users.All(m => rom.ReadByte(BlockSetAt(rom, m)) != blockSet && rom.ReadByte(PaletteSetAt(rom, m)) != paletteSet);
+    }
+
     // draws the map as ARGB pixels: the first layer (the ground) first, then the second (walls, furniture, roofs,
     // its flags hold the collision) over it. block 0 is left out. checked against the game's own tile maps in Tia's shop
     public static (int Width, int Height, uint[] Pixels) Render(RomBuffer rom, int id, bool layer0 = true, bool layer1 = true) =>

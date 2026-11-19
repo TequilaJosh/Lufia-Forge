@@ -111,11 +111,14 @@ public static class L2ChestLooks
     // a $CF:FC98 pointer to a record in bank $A1 ("PS", count | 80, then count u16 offsets from the record to entries:
     // the colour number, then duration and colour pairs up to a 00). checked in BizHawk on Elcid: colours 97-101
     // change, the five entries of record 1
-    public static bool[] CyclingColours(RomBuffer rom, int map)
+    public static bool[] CyclingColours(RomBuffer rom, int map) => CyclingColoursOf(rom, rom.ReadByte(L2Maps.ColourAnimAt(rom, map)));
+
+    // the same for colour animation record n (1-18, 0 = none)
+    public const int ColourAnimCount = 0x12;
+    public static bool[] CyclingColoursOf(RomBuffer rom, int record)
     {
         var cycling = new bool[128];
-        int record = rom.ReadByte(L2Maps.ColourAnimAt(rom, map));
-        if (record == 0 || record > 0x12) return cycling;
+        if (record == 0 || record > ColourAnimCount) return cycling;
         int recordAt = L2Rom.SnesToFile(0xA10000 | rom.ReadUInt16Le(0x27FC98 + (record - 1) * 2));
         if (rom.ReadByte(recordAt) != 0x50 || rom.ReadByte(recordAt + 1) != 0x53) return cycling;
         int count = rom.ReadByte(recordAt + 2) & 0x7F;
