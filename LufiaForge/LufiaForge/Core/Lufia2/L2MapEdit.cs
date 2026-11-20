@@ -53,20 +53,23 @@ public sealed class L2MapEdit
 
     // world map or sea floor: only the info block (exits, points) is edited here, their blocks are in the
     // Maps tab's world map editor
-    public bool IsWorld => MapId < 2;
+    // the world map, the sea floor, or the map holding another world's entrances (L2Worlds)
+    public bool IsWorld { get; }
 
     public L2MapEdit(RomBuffer rom, int map)
     {
         MapId = map;
+        IsWorld = map < 2 || L2Worlds.WorldOf(rom, map) > 0;
+        bool world = IsWorld;
         // the world maps' blocks are big blocks in their own files, a 256 x 256 grid of 16-pixel blocks stands in for them
-        Map = map < 2 ? new L2Maps.Map { Id = map, Name = "", Layers = new[] { new L2Maps.Layer { Width = 256, Height = 256, Blocks = new int[65536], Flags = new byte[65536] } } }
+        Map = world ? new L2Maps.Map { Id = map, Name = "", Layers = new[] { new L2Maps.Layer { Width = 256, Height = 256, Blocks = new int[65536], Flags = new byte[65536] } } }
                       : L2Maps.Read(rom, map);
-        Chests = map < 2 ? new() : EditorRecords(rom, map);
+        Chests = world ? new() : EditorRecords(rom, map);
         _origChests = new List<L2Chests.Rec>(Chests);
         _origInfoAt = L2MapInfo.Block(rom, map);
         _origInfo = _origInfoAt >= 0 && _origInfoAt + 2 <= rom.Length ? rom.ReadBytes(_origInfoAt, rom.ReadUInt16Le(_origInfoAt)) : Array.Empty<byte>();
         Info = (byte[])_origInfo.Clone();
-        _origSprites = map < 2 ? new() : L2MapInfo.CharacterSprites(rom, map);
+        _origSprites = world ? new() : L2MapInfo.CharacterSprites(rom, map);
         Sprites = new Dictionary<int, int>(_origSprites);
         _origCharacters = Records(Characters).Select(r => 0x4F + r.Bytes[0]).ToHashSet();
         _origTriggers = Records(Triggers).Select(r => (int)r.Bytes[0]).ToHashSet();
@@ -75,7 +78,7 @@ public sealed class L2MapEdit
         PaletteSetIndex = _origPaletteSet = rom.ReadByte(L2Maps.PaletteSetAt(rom, map));
         AnimIndex = _origAnim = rom.ReadByte(L2Maps.AnimIndexAt(rom, map));
         ColourAnimIndex = _origColourAnim = rom.ReadByte(L2Maps.ColourAnimAt(rom, map));
-        GroundMode = _origGroundMode = map < 2 ? 0 : L2Maps.LayerMode(rom, map, 0);
+        GroundMode = _origGroundMode = world ? 0 : L2Maps.LayerMode(rom, map, 0);
         _origWidth = Map.Layers[0].Width; _origHeight = Map.Layers[0].Height;
         _origBlocks = Map.Layers.Select(l => (int[])l.Blocks.Clone()).ToArray();
         _origFlags = Map.Layers.Select(l => (byte[])l.Flags.Clone()).ToArray();
@@ -650,7 +653,7 @@ public sealed class L2MapEdit
         (int Head, int Id)? play = null, IReadOnlyList<(int Id, int Map, int Spot)>? place = null, IReadOnlyList<int>? party = null)
     {
         if (!L2StoryClear.CanStart(rom)) throw new InvalidOperationException("This ROM's new-game code isn't the US game's, so the start can't be moved.");
-        if (map < 2) throw new InvalidOperationException("A new game can't start on the world map (the party would stand in the sea): start in a town next to an exit to the world map.");
+        if (map < 2 || L2Worlds.WorldOf(rom, map) > 0) throw new InvalidOperationException("A new game can't start on the world map (the party would stand in the sea): start in a town next to an exit to the world map.");
         if (!L2StoryClear.PresetPoints(rom, map).Any(p => p.Id == point)) throw new InvalidOperationException($"Map {map:X2} has no preset point {point}.");
         int block = L2Events.Block(rom, map);
         if (block < 0) throw new InvalidOperationException("This map has no event block for the start scene.");

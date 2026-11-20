@@ -38,6 +38,8 @@ public partial class L2MapsPage
         public byte[] Tiles = Array.Empty<byte>();
         public uint[] Pal = Array.Empty<uint>();
         public int BlockCount;
+        // another world's entry (null for the world map and the sea floor)
+        public L2Worlds.World? Other;
         public readonly Dictionary<int, uint[]> Pictures = new(), Halves = new();
         public WriteableBitmap? Bitmap;
         public bool Changed => !Cells.AsSpan().SequenceEqual(OrigCells) || !Zones.AsSpan().SequenceEqual(OrigZones);
@@ -65,16 +67,21 @@ public partial class L2MapsPage
     private void LoadWorld(int map)
     {
         _world = null;
-        if (_rom == null || map > 1) { OnPropertyChanged(nameof(IsWorldMap)); OnPropertyChanged(nameof(HasZones)); OnPropertyChanged(nameof(ZonePanelVisible)); return; }
+        // another world (L2Worlds) is edited through the map that holds its entrances
+        int other = _rom == null || map < 2 ? 0 : L2Worlds.WorldOf(_rom, map);
+        if (_rom == null || map > 1 && other <= 0) { OnPropertyChanged(nameof(IsWorldMap)); OnPropertyChanged(nameof(HasZones)); OnPropertyChanged(nameof(ZonePanelVisible)); return; }
         try
         {
-            var world = new WorldEdit { Map = map, Parts = L2WorldMap.Of(map) };
+            var otherWorld = other > 0 ? L2Worlds.Read(_rom)[other - 1] : null;
+            var world = new WorldEdit { Map = map, Parts = otherWorld != null ? L2Worlds.PartsOf(_rom, other) : L2WorldMap.Of(map), Other = otherWorld };
             world.File = L2Rom.ReadFile(_rom, world.Parts.MapFile);
             world.Cells = L2WorldMap.Cells(world.File); world.OrigCells = (int[])world.Cells.Clone();
-            world.Zones = map == 0 ? L2Rom.ReadFile(_rom, L2Encounters.ZoneFile) : Array.Empty<byte>(); world.OrigZones = (byte[])world.Zones.Clone();
+            world.Zones = map == 0 ? L2Rom.ReadFile(_rom, L2Encounters.ZoneFile) : otherWorld != null ? _rom.ReadBytes(otherWorld.ZonesAt, 4096) : Array.Empty<byte>();
+            world.OrigZones = (byte[])world.Zones.Clone();
             world.Tiles = L2Rom.ReadFile(_rom, world.Parts.TileFile);
             world.Pal = L2WorldMap.Colours(_rom, world.Parts);
-            world.BlockCount = L2WorldMap.BigBlockCount(world.Parts, world.Cells);
+            // another world's table holds only the big blocks it was made with
+            world.BlockCount = otherWorld != null ? otherWorld.BlockCount : L2WorldMap.BigBlockCount(world.Parts, world.Cells);
             _world = world;
         }
         catch (Exception ex) { Status = "Couldn't read it: " + ex.Message; }
@@ -112,7 +119,8 @@ public partial class L2MapsPage
         world.Bitmap ??= new WriteableBitmap(WorldPixels, WorldPixels, 96, 96, PixelFormats.Bgra32, null);
         DrawWorldCells(0, 0, L2WorldMap.Size, L2WorldMap.Size);
         if (MapImage != world.Bitmap) MapImage = world.Bitmap;
-        MapSummary = world.Map == 0 ? "The world map: 128 x 128 big blocks of 32 x 32 pixels, at full size; battle zones are 2 x 2 big blocks; entrances are in 16-pixel blocks."
+        MapSummary = world.Other != null ? $"{world.Other.Name}, another world map (counter 0F = {L2Worlds.WorldOf(_rom!, world.Map)} shows it): 128 x 128 big blocks of 32 x 32 pixels, painted with the {world.BlockCount} big blocks it was made with; battle zones are 2 x 2 big blocks; entrances are in 16-pixel blocks."
+                   : world.Map == 0 ? "The world map: 128 x 128 big blocks of 32 x 32 pixels, at full size; battle zones are 2 x 2 big blocks; entrances are in 16-pixel blocks."
                                 : "The sea floor: 128 x 128 big blocks of 32 x 32 pixels, at full size.";
         DrawZones();
     }
@@ -426,10 +434,14 @@ public partial class L2MapsPage
         try
         {
             if (!world.Cells.AsSpan().SequenceEqual(world.OrigCells)) L2Rom.WriteFile(_rom!, world.Parts.MapFile, L2WorldMap.WithCells(world.File, world.Cells));
-            if (!world.Zones.AsSpan().SequenceEqual(world.OrigZones)) L2Rom.WriteFile(_rom!, L2Encounters.ZoneFile, world.Zones);
+            if (!world.Zones.AsSpan().SequenceEqual(world.OrigZones))
+            {
+                if (world.Other != null) _rom!.WriteBytes(world.Other.ZonesAt, world.Zones);
+                else L2Rom.WriteFile(_rom!, L2Encounters.ZoneFile, world.Zones);
+            }
             string what = "";
             if (_edit?.HasChanges == true) what = " " + _edit.Apply(_rom!);
-            _main!.NotifyRomModified(world.Map == 0 ? "Lufia II: world map" : "Lufia II: sea floor");
+            _main!.NotifyRomModified(world.Other != null ? $"Lufia II: world map {world.Other.Name}" : world.Map == 0 ? "Lufia II: world map" : "Lufia II: sea floor");
             var keepSelection = Selection;
             LoadWorld(world.Map);
             _edit = new L2MapEdit(_rom!, world.Map);

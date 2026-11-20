@@ -118,7 +118,7 @@ public partial class L2MapsPage
             if (WorldBlockTool) { WorldDown(px, py, right, ctrl); return; }
             if (Tool is not (L2Tool.Select or L2Tool.AddExit or L2Tool.AddPoint))
             {
-                Status = _world.Map == 0 ? "On the world map: Select, + Exit (entrances to towns and dungeons) and + Point work, and Paint, Pick, Area and Battle zones; treasure, characters and step-on areas go on town and dungeon maps."
+                Status = _world.Map == 0 || _world.Other != null ? "On the world map: Select, + Exit (entrances to towns and dungeons) and + Point work, and Paint, Pick, Area and Battle zones; treasure, characters and step-on areas go on town and dungeon maps."
                                          : "The sea floor: Paint, Pick and Area work on its big blocks.";
                 return;
             }

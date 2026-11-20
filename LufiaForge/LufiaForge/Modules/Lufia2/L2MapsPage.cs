@@ -203,7 +203,7 @@ public partial class L2MapsPage : ObservableObject, IPendingEdits
         OnPropertyChanged(nameof(ChestLookVisible));
         Refresh();
         UpdateUndoState();
-        if (_rom != null && _world != null) Status = value == 0
+        if (_rom != null && _world != null) Status = value == 0 || L2Worlds.WorldOf(_rom, value) > 0
             ? "The world map: paint, pick and copy its big blocks; + Exit adds an entrance to a town or dungeon (Select moves them); Battle zones paints where which battles happen."
             : "The sea floor: paint, pick and copy its big blocks.";
         else if (_rom != null && TableGuard.LockReason(_rom, "Maps") is { } locked) Status = locked;
