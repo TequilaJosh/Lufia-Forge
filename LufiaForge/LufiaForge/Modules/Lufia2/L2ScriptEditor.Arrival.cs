@@ -56,6 +56,14 @@ public partial class L2ScriptEditor
     {
         if (!IsGoTo(step) || _rom == null) return;
         int map = step.Bytes[1], scene = step.Bytes[2];
+        // the start-up script runs every time the map loads, so a map change there never ends (no start-up script of
+        // the game has one; on the Jeros' Story F3 the map loaded again every 32 frames and the screen stayed black)
+        if (_event is { IsInit: true })
+            vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
+                         (map == _map
+                             ? "The start-up script runs every time the map loads, so this loads the map again and again: the screen stays black for good (checked in the game). "
+                             : $"The start-up script runs every time the map loads, so the party can never stay on this map: it always goes on to {MapLabel(map)}. ") +
+                         "Take this step out. To play a scene when the party arrives, make it with New cutscene (\"when the party enters the map\"), or use Game start to begin a new game with it.";
         string warning = L2Cutscene.CheckArrival(_rom, map, scene) switch
         {
             L2Cutscene.ArrivalTrouble.NoScene =>

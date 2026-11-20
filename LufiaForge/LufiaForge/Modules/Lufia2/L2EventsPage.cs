@@ -195,15 +195,32 @@ public partial class L2EventsPage : L2Page
     private void DeleteEvent()
     {
         if (Rom == null || Main == null || SelectedEvent?.Entry is not { } entry) { Status = "Pick an event of the map first (the start-up script and puzzles can't be removed)."; return; }
-        var answer = System.Windows.MessageBox.Show($"Remove \"{SelectedEvent.Title}\" from the map? Its steps stay in the ROM, unused.", "Lufia II events", System.Windows.MessageBoxButton.OKCancel);
+        // a scene can still be gone to: its "when the party enters the map" check goes with it, other steps get named
+        // (a go-to to a scene that isn't there leaves the screen black)
+        bool scene = entry.Head == L2EventBlocks.SceneList;
+        bool starter = scene && L2Cutscene.Starter(Rom, _map, entry.Id) != null;
+        var others = scene ? L2Cutscene.OtherGoTos(Rom, _map, entry.Id) : new List<string>();
+        string more = (starter ? "\n\nIt plays when the party enters the map: that check goes too (left in, the game would go to a scene that isn't there and the screen would stay black)." : "") +
+                      (others.Count > 0 ? "\n\nThese still go to this scene, so the screen would stay black there: " + string.Join("; ", others) + ". Change or remove those steps too." : "");
+        var answer = System.Windows.MessageBox.Show($"Remove \"{SelectedEvent.Title}\" from the map? Its steps stay in the ROM, unused.{more}", "Lufia II events", System.Windows.MessageBoxButton.OKCancel);
         if (answer != System.Windows.MessageBoxResult.OK) return;
         string title = SelectedEvent.Title;
         Editor.Unload();
-        L2EventBlocks.Remove(Rom, _map, entry);
-        Main.NotifyRomModified($"Lufia II: removed \"{title}\" from {CurrentMapName}");
+        try
+        {
+            var rom = Rom;
+            L2Rom.AllOrNothing(rom, () =>
+            {
+                if (starter) L2Cutscene.RemoveStarter(rom, _map, entry.Id);
+                L2EventBlocks.Remove(rom, _map, entry);
+                return 0;
+            });
+        }
+        catch (Exception ex) { Status = "Not removed: " + ex.Message; FillEvents(null, false, keepEditor: false); return; }
+        Main.NotifyRomModified($"Lufia II: removed \"{title}\" from {CurrentMapName}" + (starter ? " (and its check on entering the map)" : ""));
         L2FlagUses.Invalidate();
         FillEvents(null, false, keepEditor: false);
-        Status = "Removed.";
+        Status = "Removed." + (starter ? " Its check on entering the map went too." : "") + (others.Count > 0 ? " Still going to it: " + string.Join("; ", others) + "." : "");
         MarkRead();
     }
 

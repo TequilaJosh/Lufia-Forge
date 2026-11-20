@@ -26,12 +26,7 @@ public partial class L2CutscenesView : UserControl
     {
         if (Page == null || Page.Selected == null) return;
         string? what = Page.DeleteDescription();
-        if (what == null)
-        {
-            MessageBox.Show("This scene is started by the map's own \"on entering\" event, so it can't be taken off here. Change the steps instead (or take out the steps of the \"On entering\" event on the Events page that go to it).",
-                "Delete cutscene", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
+        if (what == null) return;
         if (MessageBox.Show(what + "\n\nDelete it?", "Delete cutscene", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         Page.Delete();
     }

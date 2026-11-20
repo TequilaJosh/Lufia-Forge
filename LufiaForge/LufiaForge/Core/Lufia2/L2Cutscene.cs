@@ -1074,6 +1074,52 @@ public static class L2Cutscene
         return null;
     }
 
+    // takes the "on entering" steps that start scene scene (AddStarter's) out again, for when the scene goes. left in,
+    // the game goes to a scene that isn't there on entering and the screen stays black (checked in the game on the
+    // Jeros' Story F3). returns false when there were none
+    public static bool RemoveStarter(RomBuffer rom, int map, int scene)
+    {
+        if (Starter(rom, map, scene) == null) return false;
+        int block = L2Events.Block(rom, map);
+        var entry = L2EventBlocks.ReadLists(rom, block).First(e => e.Head == L2EventBlocks.GameList && e.Id == 1);
+        var script = L2EventScript.Read(rom, block + entry.Offset, block);
+        if (script.Problem != null) throw new InvalidOperationException("The map's \"on entering\" event can't be changed: " + script.Problem);
+        var steps = script.Steps;
+        int go = steps.FindIndex(s => Is(s, 0x16, 4) && s.Bytes[1] == map && s.Bytes[2] == scene);
+        int first = go;
+        int played = -1;
+        // set played, then maybe the condition check, then the played check (AddStarter's order)
+        if (first >= 1 && !steps[first - 1].IsText && L2ExtraFlags.Of(steps[first - 1].Bytes) is (L2ExtraFlags.Use.On, var p)) { first--; played = p; }
+        if (played >= 0 && first >= 1 && !steps[first - 1].IsText && L2ExtraFlags.Of(steps[first - 1].Bytes) is (L2ExtraFlags.Use.IfOn or L2ExtraFlags.Use.IfOff, var f) && f != played) first--;
+        if (played >= 0 && first >= 1 && !steps[first - 1].IsText && L2ExtraFlags.Of(steps[first - 1].Bytes) == (L2ExtraFlags.Use.IfOn, played)) first--;
+        var gone = steps.GetRange(first, go - first + 1);
+        var after = go + 1 < steps.Count ? steps[go + 1] : null;
+        // jumps into the steps that go now land where they went on to
+        foreach (var step in steps.Except(gone))
+            foreach (var jump in step.Jumps)
+                if (jump.Step != null && gone.Contains(jump.Step)) jump.Step = after;
+        steps.RemoveRange(first, gone.Count);
+        if (steps.Count == 0) steps.Add(new L2Step { Bytes = new byte[] { 0x00 } });
+        L2EventBlocks.Save(rom, map, entry, script);
+        return true;
+    }
+
+    // the events that still go to scene scene of map besides its "on entering" steps, in words ("04 Elcid: scene
+    // 02"), for the warning when the scene gets deleted
+    public static List<string> OtherGoTos(RomBuffer rom, int map, int scene)
+    {
+        if (!GoTos(rom, map).TryGetValue(scene, out var list)) return new();
+        bool starter = Starter(rom, map, scene) != null;
+        return list.Where(g => !(starter && g.Map == map && g.Head == L2EventBlocks.GameList && g.Id == 1))
+            .Select(g => $"{g.Map:X2} {L2Maps.Name(rom, g.Map)}: " + (g.Head switch
+            {
+                L2EventBlocks.SceneList => $"scene {g.Id:X2}",
+                L2EventBlocks.TalkList => $"talking to character {g.Id - 0x4F}",
+                L2EventBlocks.TriggerList => $"stepping-on area {g.Id}",
+                _ => g.Id switch { 0 => "when the map is drawn", 1 => "on entering the map", 2 => "before the map loads", _ => $"event {g.Id:X2}" },
+            })).ToList();
+    }
+
     // the story flag a cutscene checks first to play only once ("if it's on, go to the end"), or -1
     public static int OnceFlag(L2EventScript script)
     {

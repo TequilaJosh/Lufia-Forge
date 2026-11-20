@@ -239,18 +239,30 @@ public partial class L2CutscenesPage : ObservableObject
         Status = what + " Add its steps (the first line is a placeholder): ＋ on a card, or click the stage.";
     }
 
-    // what deleting the picked cutscene changes, or null when it can't be deleted
+    // what deleting the picked cutscene changes, or null when nothing is picked
     public string? DeleteDescription()
     {
         if (_rom == null || Selected is not { } cutscene) return null;
-        if (cutscene.Entry.Head == L2EventBlocks.SceneList && L2Cutscene.Starter(_rom, cutscene.Map, cutscene.Entry.Id) != null)
-            return null;
         return cutscene.Entry.Head switch
         {
             L2EventBlocks.TalkList => $"Talking to {cutscene.Title[11..]} on {MapName(_rom, cutscene.Map)} will do nothing; the steps stay in the ROM, unused.",
             L2EventBlocks.TriggerList => $"{cutscene.Title} on {MapName(_rom, cutscene.Map)} will do nothing (the area stays on the Maps page); the steps stay in the ROM, unused.",
-            _ => $"Scene {cutscene.Entry.Id:X2} of {MapName(_rom, cutscene.Map)} goes; a \"Go to another map\" step that sends the party to it would then start nothing. The steps stay in the ROM, unused.",
+            _ => SceneDeleteDescription(cutscene),
         };
+    }
+
+    // a scene going: its check on entering the map goes with it, the other steps that go to it get named (a go-to to
+    // a scene that isn't there leaves the screen black, checked in the game)
+    private string SceneDeleteDescription(L2CutsceneItem cutscene)
+    {
+        int map = cutscene.Map, id = cutscene.Entry.Id;
+        string text = $"Scene {id:X2} of {MapName(_rom!, map)} goes. The steps stay in the ROM, unused.";
+        if (L2Cutscene.Starter(_rom!, map, id) != null)
+            text += "\n\nIt plays when the party enters the map: that check goes too (left in, the game would go to a scene that isn't there and the screen would stay black).";
+        var others = L2Cutscene.OtherGoTos(_rom!, map, id);
+        if (others.Count > 0)
+            text += "\n\nThese still go to this scene, so the screen would stay black there: " + string.Join("; ", others) + ". Change or remove those steps too.";
+        return text;
     }
 
     // takes the picked cutscene off its map (after DeleteDescription was shown)
@@ -258,8 +270,19 @@ public partial class L2CutscenesPage : ObservableObject
     {
         if (_rom == null || _main == null || Selected is not { } cutscene) return;
         Editor.Unload();
-        L2EventBlocks.Remove(_rom, cutscene.Map, cutscene.Entry);
-        _main.NotifyRomModified($"Lufia II: removed \"{cutscene.Title}\" from {MapName(_rom, cutscene.Map)}");
+        var rom = _rom;
+        bool starter = cutscene.Entry.Head == L2EventBlocks.SceneList && L2Cutscene.Starter(rom, cutscene.Map, cutscene.Entry.Id) != null;
+        try
+        {
+            L2Rom.AllOrNothing(rom, () =>
+            {
+                if (starter) L2Cutscene.RemoveStarter(rom, cutscene.Map, cutscene.Entry.Id);
+                L2EventBlocks.Remove(rom, cutscene.Map, cutscene.Entry);
+                return 0;
+            });
+        }
+        catch (Exception ex) { Status = "Not deleted: " + ex.Message; Read(); return; }
+        _main.NotifyRomModified($"Lufia II: removed \"{cutscene.Title}\" from {MapName(_rom, cutscene.Map)}" + (starter ? " (and its check on entering the map)" : ""));
         L2FlagUses.Invalidate();
         _filling = true; Selected = null; _filling = false;
         Read();
