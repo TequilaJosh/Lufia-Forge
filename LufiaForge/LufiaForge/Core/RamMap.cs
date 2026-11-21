@@ -45,6 +45,7 @@ public static class RamMap
     public static readonly IReadOnlyList<Use> Uses = new Use[]
     {
         new(A(0x7E4F60, 0x7E4FFF), "Emotes", "state and saved colours"),
+        new(A(Maps.L1MapScreens.RamFrom, Maps.L1MapScreens.RamTo), "Mini map", "shown or hidden, upload row, frames without the field's sprites, full map marker"),
         new(A(0x7EE570, 0x7EE575), "Monster AI commands", "in each fight record (+$70-$75; slots 0-7, $80 apart)"),
         new(A(0x7E1C00, 0x7E1DFF), "Monster AI script space", "the script of the monster whose turn it is, copied from the added space"),
         new(A(0x7FFD00, 0x7FFDDB), "Visible monsters", "path walking, step-on areas"),

@@ -53,6 +53,17 @@
                 </Border>
                 <Border Style="{StaticResource GdCard}">
                     <StackPanel Width="330">
+                        <TextBlock Text="WORLD MAP" Style="{StaticResource GdSection}"/>
+                        <CheckBox Content="Mini map and full-screen map" Style="{StaticResource GdCheck}" IsChecked="{Binding MiniMap}" IsEnabled="{Binding CanMiniMap}"
+                                  ToolTip="Patch: a small map of the whole world in a corner of the world map (Start shows or hides it), and the full map with the towns' names on Select. Untick to remove it."/>
+                        <TextBlock Text="Mini map corner" Style="{StaticResource GdFieldLabel}" Margin="0,6,0,0"/>
+                        <ComboBox Style="{StaticResource GdCombo}" ItemsSource="{Binding CornerOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding MiniCorner}" IsEnabled="{Binding MiniMap}"/>
+                        <Button Content="Place names..." Command="{Binding PlacesCommand}" Padding="18,4" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding MiniMapText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="330">
                         <TextBlock Text="ROM SIZE" Style="{StaticResource GdSection}"/>
                         <TextBlock Text="{Binding SizeText}" Style="{StaticResource GdHint}" TextWrapping="Wrap"/>
                         <Button Content="Make the ROM 8 MB..." Command="{Binding MakeEightCommand}" Padding="18,4" Margin="0,8,0,0" HorizontalAlignment="Left"/>

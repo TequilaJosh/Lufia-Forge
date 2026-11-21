@@ -115,6 +115,21 @@
 
                 <Border Style="{StaticResource GdCard}" Width="360">
                     <StackPanel>
+                        <TextBlock Text="WORLD MAP" Style="{StaticResource GdSection}"/>
+                        <CheckBox Content="Mini map and full-screen map" Style="{StaticResource GdCheck}" IsChecked="{Binding MiniMap}" IsEnabled="{Binding CanMiniMap}"
+                                  ToolTip="Patch: a small map of the whole world in a corner of the world map (Start shows or hides it), and the full map with the towns' names on Select. Needs the 2 MB expanded ROM. Untick and Apply to remove it."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="Mini map corner" Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center" Width="110"/>
+                            <ComboBox Style="{StaticResource GdCombo}" Width="160" ItemsSource="{Binding CornerLabels}" SelectedIndex="{Binding MiniCorner}" IsEnabled="{Binding MiniMap}"/>
+                        </StackPanel>
+                        <Button Content="Place names..." Command="{Binding PlacesCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,3"
+                                ToolTip="The towns and other places on the full map: names, where they are, which ones are towns (named) and which are caves, towers and shrines (small marks). Written at once; Edit, Undo takes it back."/>
+                        <TextBlock Text="{Binding MiniMapText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource GdCard}" Width="360">
+                    <StackPanel>
                         <TextBlock Text="ROM HEADER" Style="{StaticResource GdSection}"/>
                         <TextBlock Text="Internal title (21 characters)" Style="{StaticResource LufiaLabel}" Margin="0,0,0,2"/>
                         <TextBox Style="{StaticResource GdText}" MaxLength="21"

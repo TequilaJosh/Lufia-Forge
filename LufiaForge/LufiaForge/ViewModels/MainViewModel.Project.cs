@@ -734,11 +734,28 @@ public partial class MainViewModel
     private bool Flush(bool quiet)
     {
         var errors = WriteAllPending();
+        RefreshWorldPictures();
         if (errors.Count == 0) return true;
         string message = "Some edits couldn't be saved into the project yet: " + string.Join("; ", errors);
         if (quiet) StatusDetail = message;
         else MessageBox.Show(message + "\n\nThe rest is saved; those edits stay in their tab.", "Save project", MessageBoxButton.OK, MessageBoxImage.Warning);
         return false;
+    }
+
+    private int _picturesVersion = -1;
+
+    // the mini map and full-screen map pictures follow the world map: drawn again (only when what they're made of
+    // changed) before the rom gets saved, played or exported
+    private void RefreshWorldPictures()
+    {
+        if (RomBuffer is not { } rom || rom.Version == _picturesVersion) return;
+        try
+        {
+            if (rom.IsLufia2) Core.Lufia2.L2MapScreens.Refresh(rom);
+            else Core.Maps.L1MapScreens.Refresh(rom);
+        }
+        catch (Exception ex) { StatusDetail = "The world map's mini map couldn't be drawn again: " + ex.Message; }
+        _picturesVersion = rom.Version;
     }
 
     // saves the project, false if it couldn't

@@ -21,6 +21,9 @@ public static class MenuButtonPatch
     public static int Current(RomBuffer rom)
     {
         if (rom.Length < Site + 8) return -1;
+        // the mini map's hook sits on this check and keeps the button in its settings (Maps.L1MapScreens)
+        if (Maps.L1MapScreens.MenuButton(rom) is var (hookReg, hookMask))
+            return Array.FindIndex(Buttons, x => x.Reg == hookReg && x.Mask == hookMask);
         var code = rom.ReadBytes(Site, 8);
         if (code[0] != 0xA5 || code[2] != 0x29 || code[4] != 0xF0 || code[5] != 0x1B || code[6] != 0x14) return -1;
         // the press byte colmines92's patch leaves at $35 counts too
@@ -33,6 +36,7 @@ public static class MenuButtonPatch
     {
         if (Current(rom) < 0) throw new InvalidOperationException("The menu button check at $01:823E isn't the game's, so it can't be changed.");
         var (_, reg, mask) = Buttons[index];
+        if (Maps.L1MapScreens.MenuButton(rom) != null) { Maps.L1MapScreens.SetMenuButton(rom, reg, mask); return; }
         rom.WriteBytes(Site, new byte[] { 0xA5, reg, 0x29, mask, 0xF0, 0x1B, 0x14, (byte)(reg + 4) });
     }
 }

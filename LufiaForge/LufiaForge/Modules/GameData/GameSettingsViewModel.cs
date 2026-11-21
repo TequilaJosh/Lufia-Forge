@@ -42,6 +42,12 @@ public partial class GameSettingsViewModel : GameDataEditorBase
     [ObservableProperty] private bool _canTurnPatch;
     [ObservableProperty] private string _turnText = "";
     [ObservableProperty] private string _fastWalkText = "";
+    // the mini map and the full-screen world map (LufiaForge.Core.Maps.L1MapScreens)
+    [ObservableProperty] private bool _miniMap;
+    [ObservableProperty] private bool _canMiniMap;
+    [ObservableProperty] private int _miniCorner;
+    [ObservableProperty] private string _miniMapText = "";
+    public string[] CornerLabels { get; } = { "Bottom right", "Bottom left", "Top right", "Top left" };
     // party members retarget when their target group is gone (LufiaForge.Core.Battle.RetargetPatch)
     [ObservableProperty] private bool _retargetFix;
     [ObservableProperty] private bool _canRetargetFix;
@@ -86,7 +92,49 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         _syncingPreset = false;
     }
     partial void OnSafeStepsChanged(int value) => UpdateEncounterText();
-    partial void OnMenuButtonChanged(int value) { UpdateMenuText(); UpdateTurnText(); }
+    partial void OnMenuButtonChanged(int value) { UpdateMenuText(); UpdateTurnText(); UpdateMiniMapText(); }
+    partial void OnMiniMapChanged(bool value) { UpdateMiniMapText(); PlacesCommand.NotifyCanExecuteChanged(); }
+
+    private const int SelectButton = 2, StartButton = 3;   // in MenuButtonPatch.Buttons
+
+    private void UpdateMiniMapText()
+    {
+        if (Ctx == null) return;
+        bool installed = LufiaForge.Core.Maps.L1MapScreens.IsInstalled(Ctx.Rom);
+        MiniMapText = !CanMiniMap
+            ? "Another patch changed the field code these maps hook into, so they can't be added here."
+            : MiniMap && MenuButton == SelectButton
+                ? "The menu opens with Select (Menu button above), and so would the full map: pick another menu button first."
+                : MiniMap
+                    ? (installed
+                        ? $"On the world map: Start shows or hides the mini map, Select opens the full map ({LufiaForge.Core.Maps.L1MapScreens.ReadPlaces(Ctx.Rom).Count(p => p.Town)} towns named). Lufia Forge draws both again from the world map when you save or play, so map edits show up by themselves."
+                        : "Apply to add them: a mini map in a corner of the world map (Start shows or hides it) and the full map on Select.")
+                      + (MenuButton == StartButton ? " The menu opens with Start, so Start doesn't hide the mini map." : "")
+                    : "Adds a mini map of the whole world in a corner of the world map and a full-screen map on Select, with the party's place and the towns' names.";
+    }
+
+    private bool CanEditPlaces() => Ctx != null && LufiaForge.Core.Maps.L1MapScreens.IsInstalled(Ctx.Rom);
+
+    // the place names on the full map, in a window of their own (written at once)
+    [RelayCommand(CanExecute = nameof(CanEditPlaces))]
+    private void Places()
+    {
+        if (Ctx == null) return;
+        var rom = Ctx.Rom;
+        var window = new LufiaForge.Modules.Common.WorldPlacesWindow(new[] { "Lufia's world" },
+            LufiaForge.Core.Maps.L1MapScreens.ReadPlaces(rom).Select(p => (0, p.X, p.Y, p.Name, p.Town)),
+            (_, places) => { var pic = LufiaForge.Core.Maps.L1MapScreens.Pictures(rom, places); return LufiaForge.Core.Maps.WorldMapPictures.ToArgb(pic.FullPixels, pic.FullColours); },
+            _ => LufiaForge.Core.Maps.L1MapScreens.DefaultPlaces(rom).Select(p => (p.X, p.Y, p.Name, p.Town)).ToList(),
+            LufiaForge.Core.Maps.L1MapScreens.ToTile) { Owner = System.Windows.Application.Current?.MainWindow };
+        if (window.ShowDialog() != true || window.Result == null) return;
+        bool written = Commit("World map place names", () =>
+        {
+            LufiaForge.Core.Maps.L1MapScreens.WritePlaces(rom, window.Result.Select(p => new LufiaForge.Core.Maps.L1MapScreens.Place(p.X, p.Y, p.Name, p.Town)).ToList());
+            LufiaForge.Core.Maps.L1MapScreens.Refresh(rom);
+            rom.FixChecksum();
+        });
+        if (written) LoadSelected();
+    }
     partial void OnTurnPatchChanged(bool value) => UpdateTurnText();
     partial void OnFastWalkChanged(bool value) => UpdateFastWalkText();
 
@@ -159,6 +207,11 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         CanTurnPatch      = TurnPatch || LufiaForge.Core.TurnInPlacePatch.IsOriginal(rom);
         UpdateTurnText();
         UpdateFastWalkText();
+        MiniMap           = LufiaForge.Core.Maps.L1MapScreens.IsInstalled(rom);
+        CanMiniMap        = LufiaForge.Core.Maps.L1MapScreens.CanInstall(rom);
+        MiniCorner        = (int)LufiaForge.Core.Maps.L1MapScreens.GetCorner(rom);
+        UpdateMiniMapText();
+        PlacesCommand.NotifyCanExecuteChanged();
         RetargetFix       = LufiaForge.Core.Battle.RetargetPatch.IsApplied(rom);
         CanRetargetFix    = RetargetFix || LufiaForge.Core.Battle.RetargetPatch.IsOriginal(rom);
         InternalTitle     = rom.ReadAscii(GameDataOffsets.InternalTitle, GameDataOffsets.InternalTitleLen).TrimEnd();
@@ -180,7 +233,10 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         bool lettersWanted = DutchLetters, lettersApplied = LufiaForge.Core.DutchLetters.IsApplied(rom);
         bool limitsWanted = LimitsPatch && CanLimitsPatch, limitsApplied = LufiaForge.Core.LimitsPatch.IsApplied(rom);
         bool turnWanted = TurnPatch && CanTurnPatch, turnApplied = LufiaForge.Core.TurnInPlacePatch.IsApplied(rom);
-        if ((holdLWanted && !holdLApplied || fixWanted && !fixApplied || lettersWanted && !lettersApplied || limitsWanted && !limitsApplied || turnWanted && !turnApplied) && rom.Length < Core.Maps.MapWriter.ExpandedSize && !AutoWriting &&
+        bool miniWanted = MiniMap && CanMiniMap, miniApplied = LufiaForge.Core.Maps.L1MapScreens.IsInstalled(rom);
+        if (miniWanted && MenuButton == SelectButton)
+        { Refuse("Not applied: the menu opens with Select, which the full map needs. Pick another menu button, or untick the mini map."); return; }
+        if ((holdLWanted && !holdLApplied || fixWanted && !fixApplied || lettersWanted && !lettersApplied || limitsWanted && !limitsApplied || turnWanted && !turnApplied || miniWanted && !miniApplied) && rom.Length < Core.Maps.MapWriter.ExpandedSize && !AutoWriting &&
             System.Windows.MessageBox.Show("The patches you ticked add small routines to the expanded part of the ROM. Expand the ROM to 2 MB?",
                 "Expand ROM?", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
         { Refuse("Not applied: the ROM was not expanded."); return; }
@@ -198,6 +254,10 @@ public partial class GameSettingsViewModel : GameDataEditorBase
             if (turnWanted && !turnApplied) LufiaForge.Core.TurnInPlacePatch.Apply(rom);
             if (!turnWanted && turnApplied) LufiaForge.Core.TurnInPlacePatch.Remove(rom);
             if (LufiaForge.Core.MenuButtonPatch.Current(rom) >= 0) LufiaForge.Core.MenuButtonPatch.Set(rom, MenuButton);
+            // after the menu button: the mini map's hook keeps whatever button that set
+            if (miniWanted && !miniApplied) LufiaForge.Core.Maps.L1MapScreens.Install(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner);
+            if (!miniWanted && miniApplied) LufiaForge.Core.Maps.L1MapScreens.Remove(rom);
+            if (miniWanted && miniApplied) LufiaForge.Core.Maps.L1MapScreens.SetCorner(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner);
             rom.WriteByte(GameDataOffsets.WalkSpeed, (byte)(FastWalk ? 0x20 : 0x10));
             rom.WriteBytes(GameDataOffsets.WalkSpeedPatch,
                 FastWalk ? GameDataOffsets.WalkPatchFast : GameDataOffsets.WalkPatchNormal);

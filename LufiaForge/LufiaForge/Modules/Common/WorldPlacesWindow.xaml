@@ -1,0 +1,48 @@
+<Window x:Class="LufiaForge.Modules.Common.WorldPlacesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="World map: place names" Width="1060" Height="640" ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource MidPurpleBrush}">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="Place names on the full-screen map" Style="{StaticResource LufiaCardTitle}" FontSize="16"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource LufiaLabel}" TextWrapping="Wrap" Margin="0,4,0,10"
+                   Text="Towns show as red marks with their names, other places (caves, towers, shrines) as small dark marks. Pick a place in the list and click the picture to move it there. Names that have no free room next to their mark are left out of the picture; shorter names fit better."/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="✔  Keep these places" Style="{StaticResource LufiaButtonGold}" Padding="14,5" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click"/>
+            <Button Content="Cancel" Style="{StaticResource LufiaButton}" Padding="14,5" IsCancel="True"/>
+        </StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Grid.Column="0" Margin="0,0,14,0">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="World" Style="{StaticResource LufiaLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="WorldBox" SelectionChanged="WorldBox_SelectionChanged"/>
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Content="Add" Style="{StaticResource LufiaButton}" Padding="12,3" Margin="0,0,6,0" Click="Add_Click"/>
+                    <Button Content="Remove" Style="{StaticResource LufiaButton}" Padding="12,3" Margin="0,0,6,0" Click="Remove_Click"/>
+                    <Button Content="Fill from the entrances" Style="{StaticResource LufiaButton}" Padding="12,3" Click="Fill_Click"
+                            ToolTip="Puts back this world's places as its entrances name them (the maps they lead to)."/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Style="{StaticResource LufiaLabel}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <DataGrid x:Name="Grid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                          SelectionMode="Single" CellEditEnding="Grid_CellEditEnding" CurrentCellChanged="Grid_CurrentCellChanged">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        <DataGridTextColumn Header="X" Binding="{Binding X, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridTextColumn Header="Y" Binding="{Binding Y, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridCheckBoxColumn Header="Town" Binding="{Binding Town, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+            <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1" VerticalAlignment="Top">
+                <Image x:Name="Preview" Width="512" Height="448" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       MouseLeftButtonDown="Preview_MouseLeftButtonDown" Cursor="Cross"/>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

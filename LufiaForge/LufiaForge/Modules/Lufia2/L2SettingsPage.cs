@@ -26,6 +26,11 @@ public partial class L2SettingsPage : ObservableObject
     // levels to 255 and HP / MP to 9999 (L2Limits)
     [ObservableProperty] private bool _limits, _canLimits;
     [ObservableProperty] private string _limitsText = "", _levelCapLabel = "Highest level (2 to 99)";
+    // the mini map and the full-screen world map (L2MapScreens)
+    [ObservableProperty] private bool _miniMap, _canMiniMap;
+    [ObservableProperty] private int _miniCorner;
+    [ObservableProperty] private string _miniMapText = "";
+    public List<L2Option> CornerOptions { get; } = new() { new(0, "Bottom right"), new(1, "Bottom left"), new(2, "Top right"), new(3, "Top left") };
 
     public void SetRom(RomBuffer rom, MainViewModel main)
     {
@@ -171,6 +176,13 @@ public partial class L2SettingsPage : ObservableObject
                 ? "Levels show 3 digits and HP / MP 4. Thanks to Colmines92 for the 3-digit levels." + (LevelCap <= 99 ? " Raise the highest level above 99 to let heroes go past it." : "")
                 : "The game stops at level 99 (its EXP and growth tables end there; saves keep 7 bits of the level) and shows HP / MP up to 999.";
         CanNameBox = L2MapNames.CanSetBox(rom); NameWhen = (int)L2MapNames.BoxWhen(rom); NameWhere = (int)L2MapNames.BoxWhere(rom);
+        MiniMap = L2MapScreens.IsInstalled(rom); CanMiniMap = L2MapScreens.CanInstall(rom); MiniCorner = (int)L2MapScreens.GetCorner(rom);
+        MiniMapText = !CanMiniMap
+            ? "Another patch changed the world map code these maps hook into, so they can't be added here."
+            : MiniMap
+                ? $"On the world map: Start shows or hides the mini map, Select opens the full map (party blinking, {L2MapScreens.ReadPlaces(rom).Count(p => p.Town)} towns named). Lufia Forge draws both again from the world map when you save or play, so map edits show up by themselves; each world has its own."
+                : "Adds a mini map of the whole world in a corner of the world map and a full-screen map on Select, with the party's place and the towns' names.";
+        PlacesCommand.NotifyCanExecuteChanged();
         _loading = false;
         UpdateText();
         SizeText = SizeOf(rom);
@@ -233,6 +245,40 @@ public partial class L2SettingsPage : ObservableObject
         try { Change(value ? "higher limits" : "higher limits removed", r => { if (value) L2Limits.Apply(r); else L2Limits.Remove(r); }); }
         catch (Exception ex) { Reload(); Status = "Not changed: " + ex.Message; }
     }
+    partial void OnMiniMapChanged(bool value)
+    {
+        if (_loading || _rom == null || value == L2MapScreens.IsInstalled(_rom)) return;
+        try { Change(value ? "mini map and full-screen map" : "mini map removed", r => { if (value) L2MapScreens.Install(r, (L2MapScreens.Corner)MiniCorner); else L2MapScreens.Remove(r); }); }
+        catch (Exception ex) { Reload(); Status = "Not changed: " + ex.Message; }
+    }
+    partial void OnMiniCornerChanged(int value) => Change("mini map corner", r => L2MapScreens.SetCorner(r, (L2MapScreens.Corner)value));
+
+    private bool CanEditPlaces() => _rom != null && L2MapScreens.IsInstalled(_rom);
+
+    // the place names on the full map, in a window of their own
+    [RelayCommand(CanExecute = nameof(CanEditPlaces))]
+    private void Places()
+    {
+        if (_rom == null || _main == null) return;
+        var rom = _rom;
+        var window = new Common.WorldPlacesWindow(L2MapScreens.WorldNames(rom),
+            L2MapScreens.ReadPlaces(rom).Select(p => (p.World, p.X, p.Y, p.Name, p.Town)),
+            (world, places) => { var p = L2MapScreens.Pictures(rom, world, places); return Core.Maps.WorldMapPictures.ToArgb(p.FullPixels, p.FullColours); },
+            world => L2MapScreens.DefaultPlaces(rom).Where(p => p.World == world).Select(p => (p.X, p.Y, p.Name, p.Town)).ToList(),
+            L2MapScreens.ToTile) { Owner = System.Windows.Application.Current?.MainWindow };
+        if (window.ShowDialog() != true || window.Result == null) return;
+        try
+        {
+            Change("world map place names", r =>
+            {
+                L2MapScreens.WritePlaces(r, window.Result.Select(p => new L2MapScreens.Place(p.World, p.X, p.Y, p.Name, p.Town)).ToList());
+                L2MapScreens.Refresh(r);
+            });
+            Status = "Place names kept; the full map is drawn with them.";
+        }
+        catch (Exception ex) { Reload(); Status = "Not changed: " + ex.Message; }
+    }
+
     partial void OnNameWhenChanged(int value) => Change("map name box", r => L2MapNames.SetBox(r, (L2MapNames.When)value, (L2MapNames.Where)NameWhere));
     partial void OnNameWhereChanged(int value) => Change("map name box place", r => L2MapNames.SetBox(r, (L2MapNames.When)NameWhen, (L2MapNames.Where)value));
 }
