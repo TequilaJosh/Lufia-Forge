@@ -54,6 +54,8 @@ public static class L2AttackNames
     public static string? CantAdd(RomBuffer rom)
     {
         if (!rom.IsLufia2) return "Only Lufia II has these attack names.";
+        if (L2AiScripts.AttackNames(rom).Hack)
+            return "This ROM shows attack names with a fan hack's own code (names 01-FF in bank $D0), so no more can be added: rename one of its names instead.";
         if (Block(rom) is var block && block >= 0) return Count(rom) >= Slots ? $"All {Slots} added names are taken: rename one of them instead." : null;
         if (!rom.ReadBytes(Site, SiteOriginal.Length).SequenceEqual(SiteOriginal))
             return "This ROM's code that shows attack names isn't the US game's (another patch changed it), so names can't be added.";

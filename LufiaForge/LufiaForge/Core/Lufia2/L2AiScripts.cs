@@ -453,19 +453,56 @@ public static class L2AiScripts
     // by $85:9532): a byte (the default animation, E0 = none) then the name, ended by 00. the game's names go to 8A
     public const int AttackNameTable = 0x2F2D7, AttackNameCount = 0x8A;
 
+    // where a rom keeps its attack names: Table = file offset of the u16 pointers, Bank = file offset of the bank they
+    // point into, Count = how many. the US game: the table above in bank $85. the fan hacks (their Expansion patch,
+    // also hacks built on one, like Artemis's) put a routine of their own at $85:F2D7 (PHB / PHP / ... LDA #$D0 / PHA /
+    // PLB ... LDY $8000,X) that the game calls instead, with 255 names in bank $D0 (table $D0:8000). read 2026-11-20
+    public sealed record AttackNameSpot(int Table, int Bank, int Count, bool Hack);
+
+    public static AttackNameSpot AttackNames(RomBuffer rom)
+    {
+        var us = new AttackNameSpot(AttackNameTable, 0x28000, AttackNameCount, false);
+        if (rom.Length < AttackNameTable + 0x30 || rom.ReadByte(AttackNameTable) != 0x8B || rom.ReadByte(AttackNameTable + 1) != 0x08) return us;
+        var code = rom.ReadBytes(AttackNameTable, 0x30);
+        int bankAt = -1, tableAt = -1;
+        for (int i = 0; i + 3 < code.Length; i++)
+        {
+            if (bankAt < 0 && code[i] == 0xA9 && code[i + 2] == 0x48 && code[i + 3] == 0xAB) bankAt = i + 1;
+            if (tableAt < 0 && code[i] == 0xBC && i > bankAt && bankAt >= 0) tableAt = i + 1;
+        }
+        if (bankAt < 0 || tableAt < 0) return us;
+        int bank = code[bankAt], table = code[tableAt] | code[tableAt + 1] << 8;
+        int bankFile = L2Rom.SnesToFile(bank << 16 | 0x8000), tableFile = L2Rom.SnesToFile(bank << 16 | table);
+        if (table < 0x8000 || bankFile < 0 || tableFile + 2 > rom.Length) return us;
+        // as many as fit before the first name (at most 255: the battle's name number is a byte)
+        int first = 0xFFFF;
+        for (int i = 0; i < 255 && tableFile + i * 2 + 2 <= rom.Length; i++)
+        {
+            int pointer = rom.ReadUInt16Le(tableFile + i * 2);
+            if (pointer > table) first = Math.Min(first, pointer);
+        }
+        int count = Math.Min(255, (first - table) / 2);
+        return count > 0 ? new AttackNameSpot(tableFile, bankFile, count, true) : us;
+    }
+
+    // the file offset of attack name n's record (the animation byte, then the name)
+    public static int AttackNameAt(RomBuffer rom, AttackNameSpot spot, int name) =>
+        spot.Bank + (rom.ReadUInt16Le(spot.Table + (name - 1) * 2) & 0x7FFF);
+
     public static string[] MonsterAttackNames(RomBuffer rom)
     {
-        var names = new string[AttackNameCount + 1];
+        var spot = AttackNames(rom);
+        var names = new string[spot.Count + 1];
         names[0] = "(none)";
-        for (int name = 1; name <= AttackNameCount; name++)
+        for (int name = 1; name <= spot.Count; name++)
         {
-            int textOffset = 0x28000 + (rom.ReadUInt16Le(AttackNameTable + (name - 1) * 2) & 0x7FFF) + 1;
+            int textOffset = AttackNameAt(rom, spot, name) + 1;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < 37 && textOffset + i < rom.Length; i++) { byte c = rom.ReadByte(textOffset + i); if (c == 0) break; sb.Append(L2Charset.ToChar(rom, c) ?? '?'); }
             names[name] = sb.ToString();
         }
-        // the names we added (8B and up, L2AttackNames)
-        return names.Concat(L2AttackNames.Names(rom)).ToArray();
+        // the names we added (8B and up, L2AttackNames; a fan hack has its own up to FF)
+        return spot.Hack ? names : names.Concat(L2AttackNames.Names(rom)).ToArray();
     }
 
     // the shared library ($96:FADD)

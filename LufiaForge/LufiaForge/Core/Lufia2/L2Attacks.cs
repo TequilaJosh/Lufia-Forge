@@ -326,9 +326,12 @@ public static class L2Attacks
     public static int? Animation(Block block) => block.Find(0x5A)?.Args[0];
 
     // the animation that comes with attack name name (the byte before the name, E0 = none)
-    public static int NameAnimation(RomBuffer rom, int name) =>
-        name >= L2AttackNames.First ? L2AttackNames.Animation(rom, name)
-        : name < 1 || name > L2AiScripts.AttackNameCount ? 0xE0 : rom.ReadByte(0x28000 + (rom.ReadUInt16Le(L2AiScripts.AttackNameTable + (name - 1) * 2) & 0x7FFF));
+    public static int NameAnimation(RomBuffer rom, int name)
+    {
+        var spot = L2AiScripts.AttackNames(rom);
+        if (!spot.Hack && name >= L2AttackNames.First) return L2AttackNames.Animation(rom, name);
+        return name < 1 || name > spot.Count ? 0xE0 : rom.ReadByte(L2AiScripts.AttackNameAt(rom, spot, name));
+    }
 
     public static void SetAnimation(Block block, int? animation)
     {
@@ -448,10 +451,11 @@ public static class L2Attacks
     public static string? Rename(RomBuffer rom, int name, string text)
     {
         text = text.Trim();
-        if (name >= L2AttackNames.First) return L2AttackNames.Rename(rom, name, text);
-        if (name < 1 || name > L2AiScripts.AttackNameCount) return "There's no such attack name.";
+        var spot = L2AiScripts.AttackNames(rom);
+        if (!spot.Hack && name >= L2AttackNames.First) return L2AttackNames.Rename(rom, name, text);
+        if (name < 1 || name > spot.Count) return "There's no such attack name.";
         if (L2AttackNames.Check(rom, text) is { } problem) return problem;
-        var all = L2AiScripts.MonsterAttackNames(rom).Skip(1).Take(L2AiScripts.AttackNameCount).ToList();
+        var all = L2AiScripts.MonsterAttackNames(rom).Skip(1).Take(spot.Count).ToList();
         all[name - 1] = text;
         return L2Dutch.RepackAttackNames(rom, all) ? null : "The names have no more room (shorten this one or another).";
     }

@@ -409,9 +409,12 @@ public static class L2Dutch
     // in their room if they sit there one after another, else each one written in its own place if it fits
     internal static bool RepackAttackNames(RomBuffer rom, List<string> names)
     {
-        int table = L2AiScripts.AttackNameTable, count = L2AiScripts.AttackNameCount;
-        var starts = Enumerable.Range(0, count).Select(i => 0x28000 + (rom.ReadUInt16Le(table + i * 2) & 0x7FFF)).ToList();
-        if (starts.Any(a => a < 0x28000 || a >= 0x30000)) return false;
+        var spot = L2AiScripts.AttackNames(rom);
+        int table = spot.Table, count = spot.Count, bank = spot.Bank;
+        var starts = Enumerable.Range(0, count).Select(i => L2AiScripts.AttackNameAt(rom, spot, i + 1)).ToList();
+        if (starts.Any(a => a < bank || a >= bank + 0x8000 || a >= rom.Length)) return false;
+        // never over the table itself (the fan hacks keep it in the same bank as the names)
+        if (starts.Any(a => a >= table && a < table + count * 2)) return false;
         var old = L2AiScripts.MonsterAttackNames(rom);
         var records = Enumerable.Range(0, count).Select(i =>
         {
@@ -420,8 +423,17 @@ public static class L2Dutch
             record.Add(0);
             return record.ToArray();
         }).ToList();
+        // a fan hack's names may grow into the zeros after them (its bank keeps about 4 KB empty there), 16 bytes short
+        // of whatever comes next: tidying starts its block 16 bytes into an empty run
+        int extra = 0;
+        if (spot.Hack)
+        {
+            int end = starts.Max(a => a + 1 + rom.ReadUntil(a + 1, 0, 64).Length + 1), zeros = 0;
+            while (end + zeros < bank + 0x8000 && end + zeros < rom.Length && rom.ReadByte(end + zeros) == 0) zeros++;
+            extra = Math.Clamp(zeros - 16, 0, 0x400);
+        }
         return Rewrite(rom, starts, a => 1 + rom.ReadUntil(a + 1, 0, 64).Length + 1, records,
-            (i, at) => rom.WriteUInt16Le(table + i * 2, (ushort)(0x8000 | at - 0x28000)));
+            (i, at) => rom.WriteUInt16Le(table + i * 2, (ushort)(0x8000 | at - bank)), extra);
     }
 
     // capsule monster attack names (u16 from the table to "name 00"), same as RepackAttackNames
@@ -480,7 +492,8 @@ public static class L2Dutch
     // but 00 between them) they all get packed again in that room (identical ones shared). otherwise (a hack moved
     // some) each new record goes where its old one is, if it isn't longer, and the others stay. returns false if not
     // every record could be written
-    private static bool Rewrite(RomBuffer rom, List<int> starts, Func<int, int> length, List<byte[]> recs, Action<int, int> point)
+    // extra = zero bytes after the last record that may be used too
+    private static bool Rewrite(RomBuffer rom, List<int> starts, Func<int, int> length, List<byte[]> recs, Action<int, int> point, int extra = 0)
     {
         var spans = starts.Distinct().OrderBy(a => a).Select(a => (Start: a, End: a + length(a))).ToList();
         bool together = true;
@@ -501,22 +514,29 @@ public static class L2Dutch
                 if (!placed.TryGetValue(key, out int recordAt)) { recordAt = from + blob.Count; placed[key] = recordAt; blob.AddRange(recs[i]); }
                 newStarts[i] = recordAt;
             }
-            if (from + blob.Count <= to)
+            if (from + blob.Count <= to + extra)
             {
+                to = Math.Max(to, from + blob.Count);
                 rom.WriteBytes(from, blob.ToArray());
                 for (int position = from + blob.Count; position < to; position++) rom.WriteByte(position, 0);
                 for (int i = 0; i < recs.Count; i++) point(i, newStarts[i]);
                 return true;
             }
         }
-        // in place, each record no longer than the old one (a shared record only if every sharer gets the same)
+        // in place, each record no longer than the old one (a shared record only if every sharer gets the same); a
+        // longer one goes into the extra room after the last record, when there is some
         bool all = true;
+        int spill = spans[^1].End, spillEnd = spans[^1].End + extra;
         foreach (var group in Enumerable.Range(0, recs.Count).GroupBy(i => starts[i]))
         {
             var ids = group.ToList();
             var record = recs[ids[0]];
-            if (ids.Any(i => !recs[i].SequenceEqual(record)) || record.Length > length(group.Key)) { all = false; continue; }
-            rom.WriteBytes(group.Key, record);
+            if (ids.Any(i => !recs[i].SequenceEqual(record))) { all = false; continue; }
+            if (record.Length <= length(group.Key)) { rom.WriteBytes(group.Key, record); continue; }
+            if (spill + record.Length > spillEnd) { all = false; continue; }
+            rom.WriteBytes(spill, record);
+            foreach (int i in ids) point(i, spill);
+            spill += record.Length;
         }
         return all;
     }
