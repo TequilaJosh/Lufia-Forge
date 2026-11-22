@@ -1,0 +1,77 @@
+<UserControl x:Class="LufiaForge.Modules.Lufia2.L2WorldsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LufiaForge;component/Modules/GameData/GameDataStyles.xaml"/>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+        <StackPanel>
+            <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="More world maps besides Lufia II's, joined at their edges: sail or fly off one world's edge and you come out on the world next to it. Each change is written to the ROM at once (Edit, Undo takes it back)."/>
+            <TextBlock Text="{Binding Status}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <WrapPanel>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="360">
+                        <TextBlock Text="WORLD MAPS" Style="{StaticResource GdSection}"/>
+                        <ListBox ItemsSource="{Binding Worlds}" SelectedItem="{Binding SelectedWorld}" Height="170" Margin="0,0,0,8"/>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="Rename" Command="{Binding RenameCommand}" Padding="12,3" Margin="6,0,0,0"/>
+                            <TextBox Text="{Binding WorldName, UpdateSourceTrigger=PropertyChanged}" Padding="3,2" MaxLength="17"/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Edit this world on the Maps page" Command="{Binding EditCommand}" Padding="12,3" Margin="0,0,6,0"
+                                    ToolTip="Paint it, place its towns and caves (exits) and its battle zones, the same way as Lufia II's world map."/>
+                            <Button Content="Delete..." Command="{Binding DeleteCommand}" Padding="12,3"/>
+                        </StackPanel>
+
+                        <TextBlock Text="NEW WORLD" Style="{StaticResource GdSection}" Margin="0,16,0,0"/>
+                        <TextBlock Text="Name" Style="{StaticResource GdFieldLabel}"/>
+                        <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Padding="3,2" MaxLength="17"/>
+                        <TextBlock Text="Start it as" Style="{StaticResource GdFieldLabel}" Margin="0,6,0,0"/>
+                        <ComboBox Style="{StaticResource GdCombo}" ItemsSource="{Binding StartOptions}" DisplayMemberPath="Label" SelectedIndex="{Binding StartChoice}"/>
+                        <Button Content="＋ Add the world" Command="{Binding AddCommand}" Style="{StaticResource LufiaButtonGold}" Padding="14,4" Margin="0,8,0,0" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding AddText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="A new world is drawn with Lufia II's world map pieces (or the copied world's), and starts with its battle zones. A copy brings the land, not the towns: give it its own entrances on the Maps page. It goes on the grid next to the others."/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="470">
+                        <TextBlock Text="HOW THEY JOIN" Style="{StaticResource GdSection}"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Put each world in a place on the grid. Worlds side by side join at their east and west edges, worlds one above the other at their north and south edges. An empty place between two worlds keeps them apart."/>
+                        <ItemsControl ItemsSource="{Binding Places}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4" Rows="3"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource TextSecondaryBrush}" BorderThickness="1" CornerRadius="3" Margin="3" Padding="4" Height="56">
+                                        <ComboBox VerticalAlignment="Center" DisplayMemberPath="Label" SelectedIndex="{Binding Choice}"
+                                                  ItemsSource="{Binding DataContext.PlaceOptions, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Content="Join round at the ends (off the last world of a row or column, back to the first)" Style="{StaticResource GdCheck}"
+                                  IsChecked="{Binding Wrap}" Margin="0,8,0,0"
+                                  ToolTip="World maps wrap round at their edges. With this on, the worlds do too: a row of two joins at both its ends."/>
+                        <TextBlock Text="Where each world's edges lead" Style="{StaticResource GdFieldLabel}" Margin="0,10,0,2"/>
+                        <ItemsControl ItemsSource="{Binding Joins}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,1"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="World edges are usually open sea, so the ship or the airship is the way across. You arrive at the same row (or column) you left from, on foot, sailing or flying as you were. With the mini map on (Settings, WORLD MAP), each world shows its own mini map and full map."/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

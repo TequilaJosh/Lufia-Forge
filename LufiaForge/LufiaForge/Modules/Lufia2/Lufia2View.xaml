@@ -25,6 +25,9 @@
             <TabItem Header="Maps" Style="{StaticResource LufiaSideTab}">
                 <local:L2MapsView DataContext="{Binding Maps}"/>
             </TabItem>
+            <TabItem Header="Worlds" Style="{StaticResource LufiaSideTab}">
+                <local:L2WorldsView DataContext="{Binding Worlds}"/>
+            </TabItem>
             <TabItem Header="Text" Style="{StaticResource LufiaSideTab}">
                 <local:L2TextView DataContext="{Binding Text}"/>
             </TabItem>

@@ -18,6 +18,7 @@ public partial class Lufia2ViewModel : ObservableObject
     public L2IpPage IpAttacks { get; } = new();
     public L2AnimationsPage Animations { get; } = new();
     public L2MapsPage Maps { get; } = new();
+    public L2WorldsPage Worlds { get; } = new();
     public L2TextPage Text { get; } = new();
     public L2EncountersPage Encounters { get; } = new();
     public L2ShopsPage Shops { get; } = new();
@@ -44,6 +45,7 @@ public partial class Lufia2ViewModel : ObservableObject
         Maps.OpenEventRequested += (map, head, id) => OpenEditor?.Invoke(map, head, id);
         // the Maps tab's battle zone list, "Monsters..." shows the zone on the Encounters page
         Maps.OpenZoneRequested += zone => { Encounters.ShowZone(zone); ShowPage?.Invoke("Encounters"); };
+        Worlds.OpenMap += map => { Maps.SelectedIndex = map; ShowPage?.Invoke("Maps"); };
         // a monster added on the Monsters page shows up on the Encounters page too
         Monsters.MonstersChanged += () => { Encounters.RefreshMonsters(); Graphics.RefreshMonsterOptions(); };
         // a monster sprite added, painted, given a palette or a movement, or given to a monster on the Graphics page.
@@ -62,6 +64,7 @@ public partial class Lufia2ViewModel : ObservableObject
         switch (header)
         {
             case "Maps": Maps.Shown(); break;
+            case "Worlds": Worlds.Shown(); break;
             case "Text": Text.Shown(); break;
             case "Events": Events.Shown(); break;
             case "Cutscenes": Cutscenes.Shown(); break;
@@ -101,7 +104,7 @@ public partial class Lufia2ViewModel : ObservableObject
         string movedList = string.Join(", ", moved.Select(r => r.Table.Name));
         LockBanner = moved.Count == 0 ? "" : $"Another hack changed where this game keeps its {movedList}. The pages that edit them are read-only here, so nothing that hack put in the game's old places gets written over.";
         if (moved.Count > 0) Overview += $" It changed where the game keeps its {movedList}: the pages that edit them stay read-only.";
-        try { Monsters.SetRom(rom, main); Items.SetRom(rom, main); Spells.SetRom(rom, main); Attacks.SetRom(rom, main); IpAttacks.SetRom(rom, main); Animations.SetRom(rom, main); Maps.SetRom(rom, main); Text.SetRom(rom, main); Encounters.SetRom(rom, main); Shops.SetRom(rom, main); Characters.SetRom(rom, main); Capsules.SetRom(rom, main); Events.SetRom(rom, main); Cutscenes.SetRom(rom, main); Chests.SetRom(rom, main); Exits.SetRom(rom, main); Credits.SetRom(rom, main); Settings.SetRom(rom, main); GameStart.SetRom(rom, main); Music.SetRom(rom, main); Graphics.SetRom(rom, main); }
+        try { Monsters.SetRom(rom, main); Items.SetRom(rom, main); Spells.SetRom(rom, main); Attacks.SetRom(rom, main); IpAttacks.SetRom(rom, main); Animations.SetRom(rom, main); Maps.SetRom(rom, main); Worlds.SetRom(rom, main); Text.SetRom(rom, main); Encounters.SetRom(rom, main); Shops.SetRom(rom, main); Characters.SetRom(rom, main); Capsules.SetRom(rom, main); Events.SetRom(rom, main); Cutscenes.SetRom(rom, main); Chests.SetRom(rom, main); Exits.SetRom(rom, main); Credits.SetRom(rom, main); Settings.SetRom(rom, main); GameStart.SetRom(rom, main); Music.SetRom(rom, main); Graphics.SetRom(rom, main); }
         catch (Exception ex) { Overview += $"\n\nCouldn't read part of the ROM: {ex.Message}"; }
     }
 }
