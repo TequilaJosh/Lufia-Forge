@@ -1,0 +1,105 @@
+<UserControl x:Class="LufiaForge.Modules.Lufia2.L2RandomizerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LufiaForge;component/Modules/GameData/GameDataStyles.xaml"/>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+        <StackPanel>
+            <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="Shuffles the game up from this project as it is: whatever it added (new monsters, the new statuses, more world maps, new maps) gets randomized too. Keys, dragon eggs and the field tools stay where the story needs them. The same seed and settings always make the same game. The idea and much of how it chooses come from abyssonym's Terror Wave randomizer."/>
+            <WrapPanel>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="360">
+                        <TextBlock Text="SEED" Style="{StaticResource GdSection}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="New seed" Command="{Binding NewSeedCommand}" Padding="10,3" Margin="6,0,0,0"/>
+                            <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" Padding="3,2"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Share the seed (and the settings) and someone else gets the same game from the same project."/>
+                        <TextBlock Text="RANDOMNESS" Style="{StaticResource GdSection}" Margin="0,14,0,0"/>
+                        <Slider Minimum="0" Maximum="1" Value="{Binding Randomness}" TickFrequency="0.05" IsSnapToTickEnabled="True"/>
+                        <TextBlock Text="{Binding RandomnessText}" Style="{StaticResource GdHint}"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="How far stats, prices and items move from the game's own. Bosses move half as far."/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="360">
+                        <TextBlock Text="WHAT TO RANDOMIZE" Style="{StaticResource GdSection}"/>
+                        <CheckBox Content="Monsters (stats, EXP, gold, what they drop)" Style="{StaticResource GdCheck}" IsChecked="{Binding Monsters}"/>
+                        <CheckBox Content="Items and equipment (worth, stats, who can wear what)" Style="{StaticResource GdCheck}" IsChecked="{Binding Items}"/>
+                        <CheckBox Content="Equipment slots (armor may become a helmet, a ring...)" Style="{StaticResource GdCheck}" IsChecked="{Binding EquipSlots}"
+                                  ToolTip="Armor, shields, helmets, rings and jewels go in another slot now and then (weapons stay weapons). The menu's Strongest fills only weapon, armor, shield and helmet, as in the game."/>
+                        <CheckBox Content="Spells (who learns them, MP, price)" Style="{StaticResource GdCheck}" IsChecked="{Binding Spells}"/>
+                        <CheckBox Content="Treasure (what each chest holds)" Style="{StaticResource GdCheck}" IsChecked="{Binding Chests}"/>
+                        <CheckBox Content="Shops (what they sell)" Style="{StaticResource GdCheck}" IsChecked="{Binding Shops}"/>
+                        <CheckBox Content="Capsule monsters (stats)" Style="{StaticResource GdCheck}" IsChecked="{Binding Capsules}"/>
+                        <CheckBox Content="Heroes (stats, growth, starting equipment)" Style="{StaticResource GdCheck}" IsChecked="{Binding Heroes}"/>
+                        <CheckBox Content="Monsters on the maps (who you meet where)" Style="{StaticResource GdCheck}" IsChecked="{Binding MapMonsters}"/>
+                        <DockPanel Margin="0,2,0,4">
+                            <TextBlock Text="How they walk:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ComboBox SelectedIndex="{Binding FieldMonsters}" ToolTip="Bosses standing in their rooms stay put whatever you pick.">
+                                <ComboBoxItem Content="As the game has it"/>
+                                <ComboBoxItem Content="Shuffled (each kind walks some other way)"/>
+                                <ComboBoxItem Content="They all run at you"/>
+                                <ComboBoxItem Content="They jump out in front of you (very aggressive)"/>
+                                <ComboBoxItem Content="They all run away from you"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <CheckBox Content="Dungeon doors on the world map (where each leads)" Style="{StaticResource GdCheck}" IsChecked="{Binding Entrances}"
+                                  ToolTip="Each cave, tower and shrine door on Lufia II's world map leads into another one, and that dungeon's way out comes back to the door you took. Towns stay where they are. A dungeon may need a field tool you don't have yet."/>
+                        <CheckBox Content="The new statuses, handed out at random" Style="{StaticResource GdCheck}" IsChecked="{Binding NewStatuses}" IsEnabled="{Binding HasStatuses}"/>
+                        <TextBlock Text="{Binding StatusesText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="20,0,0,6"/>
+                        <CheckBox Content="Start with the airship (by Elcid)" Style="{StaticResource GdCheck}" IsChecked="{Binding Airship}"/>
+                        <CheckBox Content="Add the mini map and full-screen world map" Style="{StaticResource GdCheck}" IsChecked="{Binding MiniMap}" IsEnabled="{Binding CanMiniMap}"/>
+                        <TextBlock Text="{Binding MiniMapText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="20,0,0,6"/>
+                        <CheckBox Content="Open world" Style="{StaticResource GdCheck}" IsChecked="{Binding OpenWorld}" Margin="0,8,0,0"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="20,0,0,6"
+                                   Text="A new game starts in Elcid with the story over up to the Shrine of Daos: Maxim (or a random hero) on their own with the airship by the town. Guardians stand where the story's bosses were; six of them free a hero, and the rest give the keys, field tools or other items. Once every guardian is beaten, Iris in Elcid opens the way to the Shrine of Daos and the game's own ending. Leave it off for a project with its own story."/>
+                        <StackPanel Margin="20,0,0,6" IsEnabled="{Binding OpenWorld}">
+                            <CheckBox Content="Keys and field tools are guardian rewards" Style="{StaticResource GdCheck}" IsChecked="{Binding KeyLogic}"
+                                      ToolTip="Like Terror Wave: you start with what one of the first dungeons needs (a field tool, maybe a key), and the guardians hand out the other tools and the keys that open their dungeons' doors, in an order the game can always be finished in. The spoiler list says what each guardian gives and needs. Off: every key and tool from the start."/>
+                            <CheckBox Content="Capsule monsters are guardian rewards" Style="{StaticResource GdCheck}" IsChecked="{Binding CapsuleRewards}"
+                                      ToolTip="Like Terror Wave: seven guardians each hold one of the capsule monsters, and their own spots in the world stay empty. The spoiler list says which guardian has which. Off: they wait in their own spots as in the game."/>
+                            <CheckBox Content="Townspeople give hints" Style="{StaticResource GdCheck}" IsChecked="{Binding Hints}"
+                                      ToolTip="Like Terror Wave: townspeople who only chat say where a key, field tool, hero or capsule monster is. Most hints are vague: the guardian that holds it, a monster that lives there, what the place looks like, how strong its monsters are. Now and then one names the place. The spoiler list has every hint and who says it."/>
+                            <CheckBox Content="A hint shop in Elcid (a Dragon egg a hint)" Style="{StaticResource GdCheck}" IsChecked="{Binding HintShop}"
+                                      ToolTip="Like Terror Wave: a seller beside Iris trades a plain hint (which guardian holds what) for each Dragon egg, keys and tools first, then heroes, then capsule monsters. They'll also go over the hints already bought."/>
+                            <CheckBox Content="Start as a random hero" Style="{StaticResource GdCheck}" IsChecked="{Binding RandomHero}"
+                                      ToolTip="The new game starts with any of the seven, and Maxim is one of the heroes a guardian frees. He joins on his own for the ending if he isn't in the party."/>
+                            <CheckBox Content="Any boss in any room (unbalanced)" Style="{StaticResource GdCheck}" IsChecked="{Binding AnyBoss}"
+                                      ToolTip="Guardians go anywhere, not to a room of about their strength. Best with the next box on."/>
+                            <CheckBox Content="Scale guardians to their dungeon" Style="{StaticResource GdCheck}" IsChecked="{Binding ScaleGuardians}"
+                                      ToolTip="A guardian's HP, attack, defense... (and EXP, gold) follow the strength of the room it's in. A boss also met elsewhere stays as it is."/>
+                            <CheckBox Content="The Sinistrals in a random order (the last one may be any)" Style="{StaticResource GdCheck}" IsChecked="{Binding ShuffleSinistrals}"/>
+                            <DockPanel Margin="0,2,0,0">
+                                <TextBlock Text="Last battle music:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox SelectedIndex="{Binding FinalSong}">
+                                    <ComboBoxItem Content="The Sinistrals' theme (the game's)"/>
+                                    <ComboBoxItem Content="The last battle theme"/>
+                                    <ComboBoxItem Content="The boss theme"/>
+                                </ComboBox>
+                            </DockPanel>
+                        </StackPanel>
+                        <TextBlock Text="CHEATS" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
+                        <CheckBox Content="Every monster dies in one hit" Style="{StaticResource GdCheck}" IsChecked="{Binding OneHit}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="360">
+                        <TextBlock Text="MAKE IT" Style="{StaticResource GdSection}"/>
+                        <Button Content="🎲  Make a randomized ROM" Command="{Binding MakeRomCommand}" Style="{StaticResource LufiaButtonGold}" Padding="14,5" HorizontalAlignment="Left"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,10"
+                                   Text="Writes a new ROM next to the project, named with the seed, and a spoiler list (where everything went) beside it. The project stays as it is."/>
+                        <Button Content="Randomize this project..." Command="{Binding RandomizeProjectCommand}" Padding="14,4" HorizontalAlignment="Left"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Changes the project itself, to keep building on the randomized game. Edit, Undo takes it all back in one step."/>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock Text="{Binding Result}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

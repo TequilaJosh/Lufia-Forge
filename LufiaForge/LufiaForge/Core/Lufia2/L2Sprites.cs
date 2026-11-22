@@ -189,6 +189,14 @@ public static class L2Sprites
     public static int WalkOf(RomBuffer rom, int sprite) =>
         sprite < 0x80 ? 0 : sprite < GameCount ? rom.ReadByte(L2Rom.SnesToFile(0xCFF6B5) + sprite - 0x80) : rom.ReadByte(EntryAt(rom, sprite) + 5);
 
+    // sets that walking script (the game's table has 112 entries, sprites 80-EF)
+    public static void SetWalk(RomBuffer rom, int sprite, int walk)
+    {
+        if (sprite < 0x80 || (sprite >= 0xF0 && sprite < GameCount)) return;
+        if (sprite < GameCount) rom.WriteByte(L2Rom.SnesToFile(0xCFF6B5) + sprite - 0x80, (byte)walk);
+        else rom.WriteByte(EntryAt(rom, sprite) + 5, (byte)walk);
+    }
+
     // how many tiles a sprite with these flags has (frames of 2x2, 2x4, 4x2 or 4x4 tiles)
     public static int TileCount(int flags) =>
         ((flags & 2) != 0 ? 4 : 2) * ((flags & 1) != 0 ? 4 : 2) * ((flags & 8) != 0 ? 2 : (flags & 0x10) != 0 ? 6 : 1);

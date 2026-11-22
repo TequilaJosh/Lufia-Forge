@@ -687,7 +687,7 @@ public sealed class L2MapEdit
             if (scenes.Contains(id)) throw new InvalidOperationException("The map has no free scene number.");
             L2EventBlocks.Add(rom, map, L2EventBlocks.SceneList, id, Scene(block));
         }
-        if ((flags?.Count ?? 0) + (counters?.Count ?? 0) + (place?.Count ?? 0) > 0 || PartyChanges(rom, party).Count > 0)
+        if ((flags?.Count ?? 0) + (counters?.Count ?? 0) + (place?.Count ?? 0) > 0 || PartyChanges(rom, party).Count > 0 || NewGameLeader(rom) != 0)
             return StartWithFlags(rom, map, id, point, flags, counters, place, party);
         rom.WriteByte(L2StoryClear.NewGameMapAt, (byte)map);
         rom.WriteByte(L2StoryClear.NewGameSceneAt, (byte)id);
@@ -706,6 +706,15 @@ public sealed class L2MapEdit
         if (block < 0) throw new InvalidOperationException("This map has no event block for the start scene.");
         var script = L2EventScript.New(block);
         var steps = new List<L2Step>();
+        // a new game always walks maxim on the map ($0926 set to 00 by the reset), whoever the new game's party has. when
+        // someone else leads: 2B puts them in the walking party (they're in the party already, so only that), 2C 00 takes
+        // maxim out of it (he isn't in the party, so only that)
+        int lead = NewGameLeader(rom);
+        if (lead != 0)
+        {
+            steps.Add(new L2Step { Bytes = new byte[] { 0x2B, (byte)lead } });
+            steps.Add(new L2Step { Bytes = new byte[] { 0x2C, 0x00 } });
+        }
         // the party the story has here: heroes join (2B, their "in the party" flag on) or leave (2C, flag off) like in the game
         var changes = PartyChanges(rom, party);
         foreach (var (hero, joins) in changes)
@@ -740,6 +749,13 @@ public sealed class L2MapEdit
         if (place?.Count > 0) what.Add("persistent character" + (place.Count > 1 ? "s " : " ") + string.Join(" ", place.Select(p => p.Id.ToString("X2"))) + " here");
         if (party != null && party.Count > 0) what.Add("the party " + string.Join(", ", party.Select(h => L2EventCommands.HeroNames[h])));
         return $"A new game now starts on map {map:X2} at point {point} with {string.Join(" and ", what)}.";
+    }
+
+    // who leads the new game's party (0 = maxim, the game's own)
+    public static int NewGameLeader(RomBuffer rom)
+    {
+        var start = L2Characters.ReadStart(rom);
+        return start.PartySize >= 1 && start.Party[0] is > 0 and < 7 ? start.Party[0] : 0;
     }
 
     // the joins and leaves that turn the new game's party into party (heroes 1-6, Maxim stays the leader)

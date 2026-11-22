@@ -195,7 +195,7 @@ public partial class L2MapsPage : ObservableObject, IPendingEdits
         _settingGameName = true;
         GameNameText = value >= 2 && _rom != null ? L2Maps.Name(_rom, value) : "";
         _settingGameName = false;
-        GameNameHint = value < 2 ? "The world maps have no name of their own." : L2MapNames.CantWrite(_rom!) ?? "Shown in the save menu and in the box on entering (Settings, Map names). Letters of the game's font, at most 20.";
+        GameNameHint = value < 2 ? "The world maps have no name of their own." : L2MapNames.CantWrite(_rom!) ?? $"Shown in the save menu and in the box on entering (Settings, Map names). Letters of the game's font, at most {L2MapNames.MaxLetters}.";
         OnPropertyChanged(nameof(MapNameHint));
         LoadSettings();
         ReloadBlocks();

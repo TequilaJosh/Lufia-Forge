@@ -6,7 +6,9 @@ namespace LufiaForge.Core.Lufia2;
 // edited in place
 public static class L2Encounters
 {
-    public const int Groups = 0xBBE93, GroupCount = 0xD8, GroupSize = 8, MapLists = 0xBB9AC;
+    // 192 groups (00-BF): the zone table starts right after them ($97:C493), every map and zone of the game uses one
+    // of these (checked 2026-11-21: 0xD8 here ran groups C0-D7 over the zone and story battle tables)
+    public const int Groups = 0xBBE93, GroupCount = 0xC0, GroupSize = 8, MapLists = 0xBB9AC;
 
     // how the game reads a group ($81:839F): places 1 and 2 (bytes 0, 1) get swapped at random, the other places
     // shuffled. the first 3 kinds of monster found (the first from place 1 or 2) are the battle's kinds, and the number

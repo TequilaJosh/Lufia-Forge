@@ -30,6 +30,7 @@ public partial class Lufia2ViewModel : ObservableObject
     public L2ExitsPage Exits { get; } = new();
     public L2CreditsPage Credits { get; } = new();
     public L2SettingsPage Settings { get; } = new();
+    public L2RandomizerPage Randomizer { get; } = new();
     public L2GameStartPage GameStart { get; } = new();
     public L2MusicPage Music { get; } = new();
     public L2GraphicsPage Graphics { get; } = new();
@@ -84,6 +85,7 @@ public partial class Lufia2ViewModel : ObservableObject
             case "Capsule monsters": Capsules.Shown(); break;
             case "Graphics": Graphics.Shown(); break;
             case "Settings": Settings.Shown(); break;
+            case "Randomizer": Randomizer.Shown(); break;
         }
     }
 
@@ -104,7 +106,7 @@ public partial class Lufia2ViewModel : ObservableObject
         string movedList = string.Join(", ", moved.Select(r => r.Table.Name));
         LockBanner = moved.Count == 0 ? "" : $"Another hack changed where this game keeps its {movedList}. The pages that edit them are read-only here, so nothing that hack put in the game's old places gets written over.";
         if (moved.Count > 0) Overview += $" It changed where the game keeps its {movedList}: the pages that edit them stay read-only.";
-        try { Monsters.SetRom(rom, main); Items.SetRom(rom, main); Spells.SetRom(rom, main); Attacks.SetRom(rom, main); IpAttacks.SetRom(rom, main); Animations.SetRom(rom, main); Maps.SetRom(rom, main); Worlds.SetRom(rom, main); Text.SetRom(rom, main); Encounters.SetRom(rom, main); Shops.SetRom(rom, main); Characters.SetRom(rom, main); Capsules.SetRom(rom, main); Events.SetRom(rom, main); Cutscenes.SetRom(rom, main); Chests.SetRom(rom, main); Exits.SetRom(rom, main); Credits.SetRom(rom, main); Settings.SetRom(rom, main); GameStart.SetRom(rom, main); Music.SetRom(rom, main); Graphics.SetRom(rom, main); }
+        try { Monsters.SetRom(rom, main); Items.SetRom(rom, main); Spells.SetRom(rom, main); Attacks.SetRom(rom, main); IpAttacks.SetRom(rom, main); Animations.SetRom(rom, main); Maps.SetRom(rom, main); Worlds.SetRom(rom, main); Text.SetRom(rom, main); Encounters.SetRom(rom, main); Shops.SetRom(rom, main); Characters.SetRom(rom, main); Capsules.SetRom(rom, main); Events.SetRom(rom, main); Cutscenes.SetRom(rom, main); Chests.SetRom(rom, main); Exits.SetRom(rom, main); Credits.SetRom(rom, main); Settings.SetRom(rom, main); Randomizer.SetRom(rom, main); GameStart.SetRom(rom, main); Music.SetRom(rom, main); Graphics.SetRom(rom, main); }
         catch (Exception ex) { Overview += $"\n\nCouldn't read part of the ROM: {ex.Message}"; }
     }
 }

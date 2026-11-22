@@ -88,6 +88,9 @@
             <TabItem Header="Credits" Style="{StaticResource LufiaSideTab}">
                 <local:L2CreditsView DataContext="{Binding Credits}"/>
             </TabItem>
+            <TabItem Header="Randomizer" Style="{StaticResource LufiaSideTab}">
+                <local:L2RandomizerView DataContext="{Binding Randomizer}"/>
+            </TabItem>
             <TabItem Header="Settings" Style="{StaticResource LufiaSideTab}">
                 <local:L2SettingsView DataContext="{Binding Settings}"/>
             </TabItem>

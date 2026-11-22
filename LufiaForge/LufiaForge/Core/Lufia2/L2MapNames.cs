@@ -21,7 +21,8 @@ namespace LufiaForge.Core.Lufia2;
 // swap the centring for a JSL to code that puts an odd place in its corner and centres the others like before
 public static class L2MapNames
 {
-    public const int MaxLetters = 20;
+    // the game's own longest names have 26 letters ("Small Shrine to Dragon Egg", "Submarine Town of Preamarl"), the box and the save menu show them
+    public const int MaxLetters = 26;
     private static readonly int[] CopySites = { 0x49CA, 0x49D5, 0x49DC, 0x49F6 };   // LDA $878000,X in CopyMapName
     private const int BoxBankAt = 0x48AE;   // the operand of LDA #$87 at $80:C8AD
     private const int SameAt = 0x48BF;      // BEQ operand at $80:C8BE, 13 = skip the box if the name is the same
