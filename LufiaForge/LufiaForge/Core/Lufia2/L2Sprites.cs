@@ -197,6 +197,86 @@ public static class L2Sprites
         else rom.WriteByte(EntryAt(rom, sprite) + 5, (byte)walk);
     }
 
+    // the leader's poses. the hero sprites' frame list ($83:AC5A) has 24 frames: 0-5 walking, 6-11 carrying something
+    // over the head, 12-23 using a tool. maxim, selan, guy, tia and dekar have all 24, but artea (3) and lexis (6) only
+    // have their 6 walking ones (they never lead in the game), so with one of them leading, lifting or a tool shows
+    // whatever tiles come next in the rom (lexis's, then other sprites')
+    public static readonly int[] WalkOnlyHeroes = { 3, 6 };
+    private const int PoseFrames = 24, WalkFrames = 6, HeroFrameBytes = 0x100;
+
+    // true if the hero's sprite has its 24 frames (the game's, or ones GivePoses made)
+    public static bool HasPoses(RomBuffer rom, int hero)
+    {
+        if (!WalkOnlyHeroes.Contains(hero)) return true;
+        int tiles = L2Rom.SnesToFile((int)rom.ReadUInt24Le(EntryAt(rom, hero) + 2));
+        if (tiles < 0 || tiles + PoseFrames * HeroFrameBytes > rom.Length) return false;
+        var walk = rom.ReadBytes(tiles, WalkFrames * HeroFrameBytes);
+        for (int copy = 1; copy < PoseFrames / WalkFrames; copy++)
+            if (!rom.ReadBytes(tiles + copy * walk.Length, walk.Length).SequenceEqual(walk)) return false;
+        return true;
+    }
+
+    // gives artea or lexis the poses: their 6 walking frames 4 times over in the added space, and their sprite pointed
+    // there, so carrying and the tools show them walking (no new drawing, just no other sprite's tiles). true if it
+    // changed anything
+    public static bool GivePoses(RomBuffer rom, int hero)
+    {
+        if (HasPoses(rom, hero)) return false;
+        int entry = EntryAt(rom, hero);
+        var walk = rom.ReadBytes(L2Rom.SnesToFile((int)rom.ReadUInt24Le(entry + 2)), WalkFrames * HeroFrameBytes);
+        // the frames are found by a 16-bit add to the start, so they must all be in one bank (Allocate keeps them so)
+        int at = L2Rom.Allocate(rom, PoseFrames * HeroFrameBytes, upper: true);
+        for (int copy = 0; copy < PoseFrames / WalkFrames; copy++) rom.WriteBytes(at + copy * walk.Length, walk);
+        int snes = L2Rom.FileToSnes(at);
+        rom.WriteBytes(entry + 2, new[] { (byte)snes, (byte)(snes >> 8), (byte)(snes >> 16) });
+        return true;
+    }
+
+    // the world map doesn't use the map sprite table for the party: its walking animation (world object animation 0,
+    // $86:EBA7) shows 6 frames whose graphics records sit at $86:F086 (6 bytes each, the last 3 a long address), and
+    // the game points them at maxim's walking frames ($9D:C800, $100 apart) whoever leads. this points them at
+    // another hero's walking frames instead (all 7 heroes' frames are the same shape: 2x4 tiles, $100 bytes)
+    private const int WorldWalkAt = 0x37086, WorldWalkCount = 6, WorldWalkSize = 6;
+    private static readonly byte[] WorldWalkHead = { 0x82, 0x80, 0x02 };
+    // and its colours: animation 0's three facing records ($86:ECA5, ECB2, ECBF: frame count, then the sprite
+    // attribute byte) say palette 1, maxim's colour row. the world map's sprite colours are the map sprites' ($A6:BF00),
+    // so the hero's own row (guy's is 2) goes there
+    private static readonly int[] WorldWalkFacings = { 0x36CA5, 0x36CB2, 0x36CBF };
+
+    // the hero the world map's walking frames show, or -1 when they aren't any hero's (another hack changed them)
+    public static int WorldWalker(RomBuffer rom)
+    {
+        if (!rom.IsLufia2 || rom.Length < WorldWalkAt + WorldWalkCount * WorldWalkSize) return -1;
+        for (int i = 0; i < WorldWalkCount; i++)
+            if (!rom.ReadBytes(WorldWalkAt + i * WorldWalkSize, 3).SequenceEqual(WorldWalkHead)) return -1;
+        int first = (int)rom.ReadUInt24Le(WorldWalkAt + 3);
+        for (int i = 1; i < WorldWalkCount; i++)
+            if ((int)rom.ReadUInt24Le(WorldWalkAt + i * WorldWalkSize + 3) != first + i * HeroFrameBytes) return -1;
+        for (int hero = 0; hero < 7; hero++)
+            if ((int)rom.ReadUInt24Le(EntryAt(rom, hero) + 2) == first) return hero;
+        return -1;
+    }
+
+    // makes the party walk the world map as this hero (their own walking frames). true if it changed anything
+    public static bool SetWorldWalker(RomBuffer rom, int hero)
+    {
+        if (hero is < 0 or > 6) throw new ArgumentOutOfRangeException(nameof(hero));
+        int now = WorldWalker(rom);
+        if (now < 0 || now == hero) return false;
+        int tiles = (int)rom.ReadUInt24Le(EntryAt(rom, hero) + 2);
+        // the frames are found from the address's low 16 bits, so they can't run past the end of the bank
+        if ((tiles & 0xFFFF) + WorldWalkCount * HeroFrameBytes > 0x10000) return false;
+        for (int i = 0; i < WorldWalkCount; i++)
+        {
+            int at = tiles + i * HeroFrameBytes;
+            rom.WriteBytes(WorldWalkAt + i * WorldWalkSize + 3, new[] { (byte)at, (byte)(at >> 8), (byte)(at >> 16) });
+        }
+        // the colour row, when the records still look like the game's (2 frames, palette bits only)
+        foreach (int facing in WorldWalkFacings)
+            if (rom.ReadByte(facing) == 0x02 && (rom.ReadByte(facing + 1) & ~0x0E) == 0) rom.WriteByte(facing + 1, (byte)(RowOf(rom, hero) << 1));
+        return true;
+    }
+
     // how many tiles a sprite with these flags has (frames of 2x2, 2x4, 4x2 or 4x4 tiles)
     public static int TileCount(int flags) =>
         ((flags & 2) != 0 ? 4 : 2) * ((flags & 1) != 0 ? 4 : 2) * ((flags & 8) != 0 ? 2 : (flags & 0x10) != 0 ? 6 : 1);

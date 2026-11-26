@@ -30,7 +30,8 @@ public partial class L2ScriptEditor
     public IReadOnlyList<L2Option> PathSpeeds => Speeds;
     private static readonly L2Option[] Speeds = new[]
     {
-        new L2Option(2, "Very slow"), new L2Option(4, "Slow"), new L2Option(8, "Normal"), new L2Option(12, "Quick"), new L2Option(16, "Running"),
+        // only speeds that go into 64: with any other the walker never lands on its goal (L2Paths.IsSafeSpeed)
+        new L2Option(2, "Very slow"), new L2Option(4, "Slow"), new L2Option(8, "Normal"), new L2Option(16, "Running"), new L2Option(32, "Very fast"),
     };
 
     public IReadOnlyList<L2Option> PathFaces => Faces;
@@ -85,7 +86,7 @@ public partial class L2ScriptEditor
         _pathWho = who; _pathFrom = from; _pathId = id; _pathStep = step;
         _pathCorners.Clear();
         _pathCorners.AddRange(plan.Corners);
-        PathSpeed = Speeds.FirstOrDefault(o => o.Value == plan.Speed) ?? AddSpeed(plan.Speed);
+        PathSpeed = Speeds.FirstOrDefault(o => o.Value == L2Paths.SafeSpeed(plan.Speed)) ?? AddSpeed(L2Paths.SafeSpeed(plan.Speed));
         PathFace = Faces.FirstOrDefault(o => o.Value == plan.FaceAtEnd) ?? Faces[0];
         PathCameraFollows = plan.CameraFollows;
         PathEventGoesOn = plan.EventGoesOn;

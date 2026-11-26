@@ -109,6 +109,29 @@ public static partial class L2Randomizer
         if (any) report.Spoiler.Add("Some heroes start with equipment in a new slot (or without a piece that lost its place).");
     }
 
+    // only the leader walks on the map, everywhere, the way the game does it in dungeons. the party rebuild ($84:8204)
+    // stops after the leader when the map's dungeon bit (01 of $09A7) is set; it now stops unless bit 04 is set, a bit
+    // the game never uses. line up the party (3D, $80:B46B) cleared the dungeon bit while it rebuilt, so the game's
+    // cutscenes could show everyone; it sets bit 04 instead, so they still do
+    private const int RebuildTestAt = 0x2_02BC, LineUpAt = 0x3472;   // $84:82BC (BIT #$01 / BNE), $80:B472 (AND #$FE)
+    private static readonly byte[] RebuildTest = { 0x89, 0x01, 0xD0 }, RebuildAlone = { 0x89, 0x04, 0xF0 };
+    private static readonly byte[] LineUp = { 0x29, 0xFE }, LineUpAll = { 0x09, 0x04 };
+
+    public static bool LeaderWalksAloneApplied(RomBuffer rom) =>
+        rom.ReadBytes(RebuildTestAt, 3).SequenceEqual(RebuildAlone) && rom.ReadBytes(LineUpAt, 2).SequenceEqual(LineUpAll);
+
+    private static void LeaderWalksAlone(RomBuffer rom, L2RandomizerReport report)
+    {
+        if (!LeaderWalksAloneApplied(rom))
+        {
+            if (!rom.ReadBytes(RebuildTestAt, 3).SequenceEqual(RebuildTest) || !rom.ReadBytes(LineUpAt, 2).SequenceEqual(LineUp))
+                throw new InvalidOperationException("the party code isn't the US game's, so it was left as it was.");
+            rom.WriteBytes(RebuildTestAt, RebuildAlone);
+            rom.WriteBytes(LineUpAt, LineUpAll);
+        }
+        report.Summary.Add("Only the leader walks on the map: the others are in the party, they just don't follow behind.");
+    }
+
     // every monster dies to one hit (1 HP)
     private static void OneHitMonsters(RomBuffer rom, L2RandomizerReport report)
     {

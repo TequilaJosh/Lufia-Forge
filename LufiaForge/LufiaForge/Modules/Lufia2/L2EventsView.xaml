@@ -34,7 +34,9 @@
                             <Button Content="＋ New event..." Style="{StaticResource LufiaButtonGold}" Padding="8,3" Margin="0,0,6,4" Click="NewEvent_Click"
                                     ToolTip="Make a new event on this map: talking to a character, stepping on an area, or more steps after another event"/>
                             <Button Content="✕ Remove" Style="{StaticResource LufiaButton}" Padding="8,3" Margin="0,0,6,4" Command="{Binding DeleteEventCommand}"
-                                    ToolTip="Take the picked event off the map (its steps stay in the ROM, unused)"/>
+                                    ToolTip="Take the picked event off the map (the project keeps a copy, Recover... puts it back)"/>
+                            <Button Content="↺ Recover..." Style="{StaticResource LufiaButton}" Padding="8,3" Margin="0,0,6,4" Click="Recover_Click"
+                                    ToolTip="Put back an event or scene of this map that was removed: the ones this project kept, or ones found in older copies in the project's folder"/>
                         </WrapPanel>
                         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Style="{StaticResource GdHint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                         <ListBox Style="{StaticResource GdRecordList}" ItemsSource="{Binding Events}" SelectedItem="{Binding SelectedEvent}"

@@ -36,6 +36,60 @@ public static class L2Paths
         public int Flags => DefaultFlags & ~(CameraFollows ? FlagCameraStays : 0) | (EventGoesOn ? FlagEventGoesOn : 0);
     }
 
+    // a walker moves speed / 4 pixels a frame and only stops when it lands right on its tile, so the speed has to go
+    // into 64 (a tile is 16 pixels). with 12 (3 pixels a frame) it walks past the tile, turns back, walks past again
+    // and never stops, and an event waiting for it hangs (Artemis's Dankirk scene, checked in the game 2026-11-26).
+    // the game's own paths only use 2, 4, 8, 16, 32 and 64
+    public static bool IsSafeSpeed(int speed) => speed is >= 1 and <= 64 && 64 % speed == 0;
+
+    // the nearest speed the game can walk (a tie goes to the quicker one)
+    public static int SafeSpeed(int speed)
+    {
+        if (IsSafeSpeed(speed)) return speed;
+        int best = NormalSpeed;
+        foreach (int s in new[] { 1, 2, 4, 8, 16, 32, 64 })
+            if (Math.Abs(s - speed) <= Math.Abs(best - speed)) best = s;
+        return best;
+    }
+
+    // walk programs of the map with a speed the game can't stop at get the nearest one that works, in place (the
+    // same number of bytes). returns what it changed
+    public static List<string> FixSpeeds(RomBuffer rom, int map)
+    {
+        var notes = new List<string>();
+        int block = L2MapInfo.Block(rom, map);
+        if (block < 0 || block + 2 > rom.Length) return notes;
+        int size = rom.ReadUInt16Le(block);
+        if (block + size > rom.Length) return notes;
+        var info = rom.ReadBytes(block, size);
+        var done = new HashSet<int>();
+        foreach (var path in Read(info))
+        {
+            if (!done.Add(path.Offset)) continue;   // two paths can share a program
+            var program = path.Program;
+            for (int p = 0; p + 1 < program.Length; p += Math.Max(1, OpLength(program[p])))
+            {
+                if (program[p] != 0x0C || IsSafeSpeed(program[p + 1])) continue;
+                int now = SafeSpeed(program[p + 1]);
+                notes.Add($"Map {map:X2} path {path.Id:X2} walked at speed {program[p + 1]}, which the game can't stop at (the walker paces past its goal for good): now speed {now}.");
+                rom.WriteByte(block + path.Offset + p + 1, (byte)now);
+            }
+        }
+        return notes;
+    }
+
+    // every map's walk programs (FixSpeeds), done before saving or playing
+    public static List<string> FixAllSpeeds(RomBuffer rom)
+    {
+        var notes = new List<string>();
+        for (int map = 0; map < L2Maps.Count(rom); map++)
+        {
+            try { notes.AddRange(FixSpeeds(rom, map)); }
+            catch (Exception) { }
+        }
+        return notes;
+    }
+
     // length of a walk command in bytes (with its arguments)
     public static int OpLength(int op) => op switch
     {
@@ -93,7 +147,8 @@ public static class L2Paths
     public static byte[] Build(Plan plan)
     {
         var program = new List<byte>();
-        if (plan.Speed != NormalSpeed) { program.Add(0x0C); program.Add((byte)plan.Speed); }
+        int speed = SafeSpeed(plan.Speed);
+        if (speed != NormalSpeed) { program.Add(0x0C); program.Add((byte)speed); }
         if (plan.WaitFirst > 0) { program.Add(0x1B); program.Add((byte)Math.Min(255, plan.WaitFirst)); }
         foreach (var (x, y) in plan.Corners) { program.Add(0x12); program.Add((byte)x); program.Add((byte)y); }
         if (plan.FaceAtEnd is >= 0 and <= 3) { program.Add(0x08); program.Add((byte)plan.FaceAtEnd); }

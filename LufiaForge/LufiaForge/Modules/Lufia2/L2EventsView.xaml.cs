@@ -76,4 +76,10 @@ public partial class L2EventsView : UserControl
         var window = new L2NewEventWindow(Page) { Owner = Window.GetWindow(this) };
         window.ShowDialog();
     }
+
+    private void Recover_Click(object sender, RoutedEventArgs e)
+    {
+        if (Page?.CurrentRom == null || Page.CurrentMap < 0) return;
+        new L2RecoverWindow(Page) { Owner = Window.GetWindow(this) }.ShowDialog();
+    }
 }

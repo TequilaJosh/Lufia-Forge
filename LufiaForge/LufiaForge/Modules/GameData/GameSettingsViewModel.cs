@@ -51,6 +51,12 @@ public partial class GameSettingsViewModel : GameDataEditorBase
     // party members retarget when their target group is gone (LufiaForge.Core.Battle.RetargetPatch)
     [ObservableProperty] private bool _retargetFix;
     [ObservableProperty] private bool _canRetargetFix;
+    // X in the field menu's items list sorts the bag (LufiaForge.Core.ItemSortPatch), the categories in SortRows' order
+    [ObservableProperty] private bool _sortPatch;
+    [ObservableProperty] private bool _canSortPatch;
+    [ObservableProperty] private string _sortText = "";
+    public System.Collections.ObjectModel.ObservableCollection<string> SortRows { get; } = new();
+    private int[] _sortOrder = (int[])LufiaForge.Core.ItemSortPatch.DefaultOrder.Clone();
     // Dutch letters in the fonts (LufiaForge.Core.DutchLetters)
     [ObservableProperty] private bool _dutchLetters;
     [ObservableProperty] private string _dutchText = "";
@@ -136,6 +142,41 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         if (written) LoadSelected();
     }
     partial void OnTurnPatchChanged(bool value) => UpdateTurnText();
+    partial void OnSortPatchChanged(bool value) => UpdateSortText();
+
+    private void UpdateSortText() => SortText = !CanSortPatch
+        ? "Another patch changed the menu's button code ($00:CEDE), so sorting can't be added here."
+        : "In the menu, go into ITEMS and press X: the bag gets sorted, the categories in this order (pick one and move it with Up / Down), " +
+          "items in a category by their number. Usable anywhere: potions, ciders. Battle only: arrows, bombs. Field only: Escape, Float. " +
+          "Equipment goes by its slot and other items by their type, both on the Items page.";
+
+    private void FillSortRows()
+    {
+        SortRows.Clear();
+        foreach (int category in _sortOrder) SortRows.Add(LufiaForge.Core.ItemSortPatch.Categories[category]);
+    }
+
+    // the category at index goes one up or down
+    private void MoveSort(int index, int step)
+    {
+        int other = index + step;
+        if (index < 0 || index >= _sortOrder.Length || other < 0 || other >= _sortOrder.Length) return;
+        (_sortOrder[index], _sortOrder[other]) = (_sortOrder[other], _sortOrder[index]);
+        SortRows.Move(index, other);
+        Edited = true;
+    }
+
+    [RelayCommand] private void SortUp(int index) => MoveSort(index, -1);
+    [RelayCommand] private void SortDown(int index) => MoveSort(index, 1);
+
+    [RelayCommand]
+    private void SortDefault()
+    {
+        if (_sortOrder.SequenceEqual(LufiaForge.Core.ItemSortPatch.DefaultOrder)) return;
+        _sortOrder = (int[])LufiaForge.Core.ItemSortPatch.DefaultOrder.Clone();
+        FillSortRows();
+        Edited = true;
+    }
     partial void OnFastWalkChanged(bool value) => UpdateFastWalkText();
 
     private void UpdateTurnText() => TurnText = !CanTurnPatch
@@ -212,6 +253,11 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         MiniCorner        = (int)LufiaForge.Core.Maps.L1MapScreens.GetCorner(rom);
         UpdateMiniMapText();
         PlacesCommand.NotifyCanExecuteChanged();
+        SortPatch         = LufiaForge.Core.ItemSortPatch.IsApplied(rom);
+        CanSortPatch      = SortPatch || LufiaForge.Core.ItemSortPatch.IsOriginal(rom);
+        _sortOrder        = LufiaForge.Core.ItemSortPatch.ReadOrder(rom);
+        FillSortRows();
+        UpdateSortText();
         RetargetFix       = LufiaForge.Core.Battle.RetargetPatch.IsApplied(rom);
         CanRetargetFix    = RetargetFix || LufiaForge.Core.Battle.RetargetPatch.IsOriginal(rom);
         InternalTitle     = rom.ReadAscii(GameDataOffsets.InternalTitle, GameDataOffsets.InternalTitleLen).TrimEnd();
@@ -234,9 +280,11 @@ public partial class GameSettingsViewModel : GameDataEditorBase
         bool limitsWanted = LimitsPatch && CanLimitsPatch, limitsApplied = LufiaForge.Core.LimitsPatch.IsApplied(rom);
         bool turnWanted = TurnPatch && CanTurnPatch, turnApplied = LufiaForge.Core.TurnInPlacePatch.IsApplied(rom);
         bool miniWanted = MiniMap && CanMiniMap, miniApplied = LufiaForge.Core.Maps.L1MapScreens.IsInstalled(rom);
+        bool sortWanted = SortPatch && CanSortPatch, sortApplied = LufiaForge.Core.ItemSortPatch.IsApplied(rom);
+        var sortOrder = (int[])_sortOrder.Clone();
         if (miniWanted && MenuButton == SelectButton)
         { Refuse("Not applied: the menu opens with Select, which the full map needs. Pick another menu button, or untick the mini map."); return; }
-        if ((holdLWanted && !holdLApplied || fixWanted && !fixApplied || lettersWanted && !lettersApplied || limitsWanted && !limitsApplied || turnWanted && !turnApplied || miniWanted && !miniApplied) && rom.Length < Core.Maps.MapWriter.ExpandedSize && !AutoWriting &&
+        if ((holdLWanted && !holdLApplied || fixWanted && !fixApplied || lettersWanted && !lettersApplied || limitsWanted && !limitsApplied || turnWanted && !turnApplied || miniWanted && !miniApplied || sortWanted && !sortApplied) && rom.Length < Core.Maps.MapWriter.ExpandedSize && !AutoWriting &&
             System.Windows.MessageBox.Show("The patches you ticked add small routines to the expanded part of the ROM. Expand the ROM to 2 MB?",
                 "Expand ROM?", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
         { Refuse("Not applied: the ROM was not expanded."); return; }
@@ -253,6 +301,8 @@ public partial class GameSettingsViewModel : GameDataEditorBase
             if (!limitsWanted && limitsApplied) LufiaForge.Core.LimitsPatch.Remove(rom);
             if (turnWanted && !turnApplied) LufiaForge.Core.TurnInPlacePatch.Apply(rom);
             if (!turnWanted && turnApplied) LufiaForge.Core.TurnInPlacePatch.Remove(rom);
+            if (sortWanted) LufiaForge.Core.ItemSortPatch.Apply(rom, sortOrder);
+            if (!sortWanted && sortApplied) LufiaForge.Core.ItemSortPatch.Remove(rom);
             if (LufiaForge.Core.MenuButtonPatch.Current(rom) >= 0) LufiaForge.Core.MenuButtonPatch.Set(rom, MenuButton);
             // after the menu button: the mini map's hook keeps whatever button that set
             if (miniWanted && !miniApplied) LufiaForge.Core.Maps.L1MapScreens.Install(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner);

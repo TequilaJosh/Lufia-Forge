@@ -25,10 +25,11 @@ public static partial class L2Randomizer
     private sealed record Room(int Map, int X, int Y, int Head, int Id, int Battle);
 
     // the rooms of the story's boss fights (the town fights in tanbel, the shrine of daos, the egg dragon and the
-    // ancient cave's master left out). where the boss stood, or the middle of the area that started the fight
+    // ancient cave's master left out). where the boss stood, or the middle of the area that started the fight.
+    // not lake cave B1 (map 0A): that's the goblin ambush where tia catches up, a corridor with the normal battle song
     private static readonly Room[] Rooms =
     {
-        new(0x07, 33, 16, 8, 0x01, 0x01), new(0x0A, 23, 13, 8, 0x01, 0x03), new(0x0C, 9, 13, 8, 0x02, 0x02),
+        new(0x07, 33, 16, 8, 0x01, 0x01), new(0x0C, 9, 13, 8, 0x02, 0x02),
         new(0x1B, 63, 6, 8, 0x01, 0x05), new(0x24, 17, 8, 8, 0x01, 0x07), new(0x2A, 24, 15, 8, 0x01, 0x08),
         new(0x33, 5, 18, 6, 0x50, 0x09), new(0x33, 11, 18, 6, 0x51, 0x0A), new(0x3D, 15, 15, 8, 0x01, 0x0B),
         new(0x4A, 27, 10, 8, 0x01, 0x0C), new(0x52, 10, 38, 8, 0x01, 0x0E), new(0x5D, 10, 10, 8, 0x01, 0x0F),
@@ -392,6 +393,20 @@ public static partial class L2Randomizer
         return step?.Bytes[1] ?? -1;
     }
 
+    // the song that plays on a map. a map with none of its own (most dungeon floors) keeps what the floor you came from
+    // played, so it's the nearest map joined by exits that has one (not a boss song, that one is only for a fight).
+    // -1 when nothing near has one
+    private static int SongOn(RomBuffer rom, int map)
+    {
+        foreach (int near in Dungeon(rom, map))
+        {
+            int song;
+            try { song = MapSong(rom, near); } catch (Exception) { continue; }
+            if (song >= 0 && song != BossSong && song != SinistralSong && song != LastBattleSong) return song;
+        }
+        return -1;
+    }
+
     // a character the start-up script makes only while the checks hold (a check of its own in front of its create)
     private static int AddCharacterWhen(RomBuffer rom, int map, int x, int y, int sprite, IEnumerable<(int Flag, bool On)> when)
     {
@@ -425,66 +440,94 @@ public static partial class L2Randomizer
         L2EventBlocks.Add(rom, map, L2EventBlocks.TalkList, actor, script);
     }
 
-    // hero joins: when three heroes are with the starting one already, one of them can stay behind for them (they go
-    // back to where they were freed, the next time that map loads), or the hero waits here. done goes on after
+    // hero joins. a full party (three heroes with the starting one) gets asked first: yes picks who leaves (they go
+    // back to where they were freed, the next time that map loads), no leaves the hero standing here to talk to later.
+    // done goes on after either way
     private static List<L2Step> JoinSteps(int hero, L2Step done, Crew crew)
     {
         int flag = crew.Flag[hero];
         var others = crew.Freed.Where(h => h != hero).ToList();
-        var join = new List<L2Step> { Cmd(0x2B, hero), FlagOn(flag), Cmd(0x3D, 0x00), Cmd(0x4C, 0x33) };
+        // no 3D (line up the party) after the 2B: 3D shows the whole party even in a dungeon, where only the leader
+        // walks, and the others then copy the leader's steps and fall out of line (jumps, pushes) until the map loads
+        // again. 2B lines them up the game's own way
+        var join = new List<L2Step> { Cmd(0x2B, hero), FlagOn(flag), Cmd(0x4C, 0x33) };
         join.AddRange(Says($"{L2Rom.Heroes[hero]} joins the party!", 0x9E));
         join.Add(Goto(done));
         var waits = Says($"{L2Rom.Heroes[hero]} waits here for now.", 0x9E);
         waits.Add(Goto(done));
-        // party full: each of the others in turn (skipped when not in the party), "should they stay behind?"
-        var asks = new List<L2Step>[others.Count];
-        L2Step next = waits[0];
-        for (int i = others.Count - 1; i >= 0; i--)
+
+        // who leaves: the three others in the party (their "in the party" flags), found by going down the others one
+        // by one, then a question naming just those three. a question box only comes up after a speech box (08), not
+        // after a narration (9E), and the one who'd speak may have gone, so both boxes go at a place of their own
+        // (48 column row)
+        var picks = new List<L2Step>();
+        L2Step Pick(int k, List<int> inParty)
         {
-            int other = others[i], otherFlag = crew.Flag[other];
-            var leave = new List<L2Step> { Cmd(0x2C, other), FlagOff(otherFlag), Goto(join[0]) };
-            var block = new List<L2Step> { IfFlag(otherFlag, false, next) };
-            // a question box only comes up after a speech box (08), not after a narration (9E). the guardian who'd
-            // speak it has gone, so both boxes go at a place of their own (48 column row)
-            block.Add(Cmd(0x48, 0x02, 0x0A));
-            block.AddRange(Says($"Should {L2Rom.Heroes[other]} stay behind?"));
-            block.Add(Cmd(0x48, 0x02, 0x0A));
-            block.Add(Ask(leave[0], next));
-            block.AddRange(leave);
-            asks[i] = block;
-            next = block[0];
+            if (inParty.Count == 3)
+            {
+                var block = new List<L2Step> { Cmd(0x48, 0x02, 0x0A) };
+                block.AddRange(Says("Who should leave the party?"));
+                block.Add(Cmd(0x48, 0x02, 0x0A));
+                var leaves = inParty.Select(other =>
+                {
+                    var leave = new List<L2Step> { Cmd(0x2C, other), FlagOff(crew.Flag[other]) };
+                    leave.AddRange(Says($"{L2Rom.Heroes[other]} leaves the party.", 0x9E));
+                    leave.Add(Goto(join[0]));
+                    return leave;
+                }).ToList();
+                block.Add(Choose(string.Join("\n", inParty.Select(h => L2Rom.Heroes[h])), leaves.Select(l => l[0]).ToArray()));
+                foreach (var leave in leaves) block.AddRange(leave);
+                picks.AddRange(block);
+                return block[0];
+            }
+            // fewer than three found: not full after all
+            if (k == others.Count) return join[0];
+            var with = Pick(k + 1, inParty.Append(others[k]).ToList());
+            var without = Pick(k + 1, inParty);
+            var test = new List<L2Step> { IfFlag(crew.Flag[others[k]], true, with), Goto(without) };
+            picks.InsertRange(0, test);
+            return test[0];
         }
-        var full = Says("The party is full. Who should stay behind?", 0x9E);
-        // counting the others in the party (their "in the party" flags): node (k, c) looks at others[k] with c counted so far,
-        // "if they're in, go to (k+1, c+1)" (the third one makes it full), then "go to (k+1, c)"
+        var pick = Pick(0, new List<int>());
+
+        var ask = new List<L2Step> { Cmd(0x48, 0x02, 0x0A) };
+        ask.AddRange(Says($"The party is full. Should {L2Rom.Heroes[hero]} join?"));
+        ask.Add(Cmd(0x48, 0x02, 0x0A));
+        ask.Add(Ask(pick, waits[0]));
+
+        // counting the others in the party: node (k, c) looks at others[k] with c counted so far, "if they're in, go to
+        // (k+1, c+1)" (the third one makes it full), then "go to (k+1, c)"
         var node = new L2Step[others.Count + 1, 3];
         for (int c = 0; c < 3; c++) node[others.Count, c] = Goto(join[0]);
         for (int k = others.Count - 1; k >= 0; k--)
             for (int c = 0; c < 3; c++)
-                node[k, c] = IfFlag(crew.Flag[others[k]], true, c == 2 ? full[0] : node[k + 1, c + 1]);
+                node[k, c] = IfFlag(crew.Flag[others[k]], true, c == 2 ? ask[0] : node[k + 1, c + 1]);
         var steps = new List<L2Step>();
         for (int k = 0; k < others.Count; k++)
             for (int c = 0; c < 3; c++) { steps.Add(node[k, c]); steps.Add(Goto(node[k + 1, c])); }
         for (int c = 0; c < 3; c++) steps.Add(node[others.Count, c]);
         steps.AddRange(join);
-        steps.AddRange(full);
-        foreach (var block in asks) steps.AddRange(block);
+        steps.AddRange(ask);
+        steps.AddRange(picks);
         steps.AddRange(waits);
         return steps;
     }
 
     // the guardian: talk to it and the battle starts. beaten, it flickers away and gives its reward. a hero it frees
-    // stands there afterwards until they join
+    // shows up in its place (the same character, made to look like them) and stands there until they join
     private static void PlaceGuardian(RomBuffer rom, Placed p, Catalog catalog, Crew crew)
     {
         var room = p.Room;
-        int song = MapSong(rom, room.Map);
+        int song = SongOn(rom, room.Map);
         int boss = AddCharacterWhen(rom, room.Map, room.X, room.Y, p.Sprite, new[] { (p.Flag, false) });
         var end = End();
         var lose = Cmd(0xA5);
+        int heroFlag = p.Hero >= 0 ? crew.Flag[p.Hero] : -1;
+        // talked to again once beaten: the freed hero's talk while they haven't joined
+        var beaten = p.Hero >= 0 ? HeroTalk(boss, p.Hero, crew) : new List<L2Step> { End() };
         var talk = new List<L2Step>
         {
-            IfFlag(p.Flag, true, end),
+            IfFlag(p.Flag, true, beaten[0]),
             Cmd(0x4B, BossSong),
             Cmd(0x53, p.Battle),
             IfFlag(0xFF, true, lose),
@@ -498,49 +541,62 @@ public static partial class L2Randomizer
             string name = catalog.Items[item].Name.Trim();
             talk.Add(Cmd(0x4C, 0x33));
             talk.Add(Cmd(0x20 + (item >> 8), item & 0xFF, count));
-            talk.Add(Say(count > 1 ? $"Found {count} {name}s." : $"Found the {name}.", opener: 0x9E));
+            talk.AddRange(Says(count > 1 ? $"Found {count} {name}s." : $"Found the {name}.", opener: 0x9E));
         }
         if (p.Hero >= 0)
         {
-            talk.Add(Say($"{L2Rom.Heroes[p.Hero]} was held here!", opener: 0x9E));
-            talk.AddRange(JoinSteps(p.Hero, after, crew));
+            // the guardian's character becomes the hero: 34 sprite, back on its tile (the flicker leaves it at 0, 0) and
+            // shown again
+            talk.Add(Cmd(0x34, boss, p.Hero));
+            talk.Add(Cmd(0x2F, boss, room.X, room.Y));
+            talk.Add(Cmd(0x2D, boss));
+            talk.AddRange(Says($"{L2Rom.Heroes[p.Hero]} was held here!", opener: 0x9E));
+            var hideIfJoined = IfFlag(heroFlag, false, after);
+            talk.AddRange(JoinSteps(p.Hero, hideIfJoined, crew));
+            talk.Add(hideIfJoined);
+            talk.Add(Cmd(0x2E, boss));
         }
         else if (p.Gives.Count == 0 && p.Capsule < 0)
         {
             talk.Add(Cmd(0x4C, 0x33));
             talk.Add(GiveItem(p.Item));
-            talk.Add(Say($"Found the {catalog.Items[p.Item].Name.Trim()}.", opener: 0x9E));
+            talk.AddRange(Says($"Found the {catalog.Items[p.Item].Name.Trim()}.", opener: 0x9E));
         }
         talk.Add(after);
         if (p.Capsule >= 0)
         {
-            // a capsule monster: last, like the game's own capsule events (81 = the join and naming screen, and the
-            // event ends there). just the jingle, not the capsule song: that one would keep playing on the map after
+            // a capsule monster: last, like the game's own capsule events (81 = the join and naming screen; the script
+            // goes on after it, so the end right below matters: without it the lose part's A5 ran, a game over). just
+            // the jingle, not the capsule song: that one would keep playing on the map after
             talk.Add(Cmd(0x4C, Fanfare));
-            talk.Add(Say($"A capsule monster was sealed here! {CapsuleName(rom, p.Capsule)} joins.", opener: 0x9E));
+            talk.AddRange(Says($"A capsule monster was sealed here! {CapsuleName(rom, p.Capsule)} joins.", opener: 0x9E));
             talk.Add(FlagOn(CapsuleFlags[p.Capsule]));
             talk.Add(Cmd(0x81, p.Capsule));
         }
         talk.Add(end);
         talk.Add(lose);
+        talk.AddRange(beaten);
         AddTalk(rom, room.Map, boss, talk);
         if (p.Hero >= 0)
         {
-            // the freed hero, there while the guardian is beaten and they aren't in the party
-            int heroFlag = crew.Flag[p.Hero];
+            // the freed hero after the map loads again, there while the guardian is beaten and they aren't in the party
             int who = AddCharacterWhen(rom, room.Map, room.X, room.Y, p.Hero, new[] { (p.Flag, true), (heroFlag, false) });
-            var heroEnd = End();
-            var hide = Cmd(0x2E, who);
-            var heroTalk = new List<L2Step> { Say("Let me come with you!") };
-            // joining hides them right away; waiting keeps them here
-            var joinDone = Cmd(0x38, 0x00);
-            heroTalk.AddRange(JoinSteps(p.Hero, joinDone, crew));
-            heroTalk.Add(joinDone);
-            heroTalk.Add(IfFlag(heroFlag, false, heroEnd));
-            heroTalk.Add(hide);
-            heroTalk.Add(heroEnd);
-            AddTalk(rom, room.Map, who, heroTalk);
+            AddTalk(rom, room.Map, who, HeroTalk(who, p.Hero, crew));
         }
+    }
+
+    // talking to a freed hero who waits: they ask to come along. joining hides them right away; waiting keeps them here
+    private static List<L2Step> HeroTalk(int actor, int hero, Crew crew)
+    {
+        var heroEnd = End();
+        var joinDone = Cmd(0x38, 0x00);
+        var talk = new List<L2Step> { IfFlag(crew.Flag[hero], true, heroEnd), Say("Let me come with you!") };
+        talk.AddRange(JoinSteps(hero, joinDone, crew));
+        talk.Add(joinDone);
+        talk.Add(IfFlag(crew.Flag[hero], false, heroEnd));
+        talk.Add(Cmd(0x2E, actor));
+        talk.Add(heroEnd);
+        return talk;
     }
 
     // a new game: elcid at its first preset point, the start flags, the starting hero alone, every key and tool, the
@@ -686,6 +742,23 @@ public static partial class L2Randomizer
         // amon (3F, story character 29), erim (4F) and daos (5F) stand on the map until beaten: they flicker away
         Battle(0xEA, 0x01, order[2], 0x72, new[] { Cmd(0x4C, 0x32), Cmd(0x9D, 0x50), Cmd(0x89, 0x50) });
         var ending = new List<L2Step> { Cmd(0x4C, 0x32), Cmd(0x9D, 0x50), Cmd(0x89, 0x50) };
+        // a random party for the last battle: the starting hero comes back after it (one of the four makes room), so
+        // the ending below finds them in the party like always
+        var finalParty = new List<L2Step>();
+        if (options.RandomFinalParty)
+        {
+            finalParty = FinalPartySteps(new Rng(options.Seed, "final party"), crew, out var chosen);
+            report.Spoiler.Add("Last battle party: " + string.Join(", ", chosen.Select(h => L2Rom.Heroes[h])));
+            report.Summary.Add($"Random last battle: {last} is fought by " + string.Join(", ", chosen.Select(h => L2Rom.Heroes[h])) + ".");
+            if (!chosen.Contains(crew.Start))
+            {
+                int room = chosen.First(h => h != 0);
+                ending.Add(Cmd(0x2C, room));
+                ending.Add(FlagOff(crew.Flag[room]));
+                ending.Add(Cmd(0x2B, crew.Start));
+                ending.Add(FlagOn(crew.Flag[crew.Start]));
+            }
+        }
         // the ending is maxim's: everyone else leaves. the starting hero is always in, so the party is never empty:
         // the freed ones leave first, maxim joins if he isn't there, then the starting hero goes
         foreach (int h in crew.Freed.Where(h => h != 0))
@@ -709,16 +782,18 @@ public static partial class L2Randomizer
         ending.AddRange(Says($"{last} is gone... but Doom Island is falling! The Mystic Stones below must be destroyed.", 0x61));
         foreach (var (to, from) in new[] { (0x15, 0x10), (0x16, 0x11), (0x17, 0x12), (0x18, 0x13), (0x19, 0x14) }) { ending.Add(Cmd(0x43, to, from)); ending.Add(Cmd(0x37, 0x01)); }
         ending.Add(Cmd(0x28));
-        Battle(0xEB, 0x01, order[3], 0x73, ending.ToArray());
+        Battle(0xEB, 0x01, order[3], 0x73, ending.ToArray(), finalParty);
 
-        void Battle(int map, int trigger, int battle, int flag, L2Step[] won)
+        void Battle(int map, int trigger, int battle, int flag, L2Step[] won, List<L2Step>? first = null)
         {
             int block = L2Events.Block(rom, map);
             var entry = L2EventBlocks.ReadLists(rom, block).FirstOrDefault(e => e.Head == L2EventBlocks.TriggerList && e.Id == trigger)
                 ?? throw new InvalidOperationException($"the Shrine of Daos (map {map:X2}) has no trigger {trigger:X2}.");
             var end = End();
             var lose = Cmd(0xA5);
-            var steps = new List<L2Step> { IfFlag(flag, true, end), Cmd(0x4B, map == 0xEB ? finalSong : SinistralSong), Cmd(0x53, battle), IfFlag(0xFF, true, lose), Cmd(0x70), Cmd(0xA4), Cmd(0x76) };
+            var steps = new List<L2Step> { IfFlag(flag, true, end) };
+            if (first != null) steps.AddRange(first);
+            steps.AddRange(new[] { Cmd(0x4B, map == 0xEB ? finalSong : SinistralSong), Cmd(0x53, battle), IfFlag(0xFF, true, lose), Cmd(0x70), Cmd(0xA4), Cmd(0x76) });
             steps.AddRange(won);
             steps.Add(FlagOn(flag));
             steps.Add(Cmd(0x6F, map == 0xEB ? 0x38 : 0x0A));

@@ -130,6 +130,32 @@
 
                 <Border Style="{StaticResource GdCard}" Width="360">
                     <StackPanel>
+                        <TextBlock Text="ITEMS MENU" Style="{StaticResource GdSection}"/>
+                        <CheckBox Content="Sort the bag with X" Style="{StaticResource GdCheck}" IsChecked="{Binding SortPatch}" IsEnabled="{Binding CanSortPatch}"
+                                  ToolTip="Patch: in the menu, go into ITEMS and press X to sort the bag by category. Needs the 2 MB expanded ROM. Untick and Apply to remove it."/>
+                        <TextBlock Text="Sort order (first at the top)" Style="{StaticResource LufiaLabel}" Margin="0,8,0,2"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ListBox x:Name="SortList" Style="{StaticResource GdRecordList}" ItemsSource="{Binding SortRows}" Height="256"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <Button Content="Up" Click="SortUp_Click" Padding="10,3" Margin="0,0,0,4"
+                                        ToolTip="Move the picked category up: its items come earlier in the bag"/>
+                                <Button Content="Down" Click="SortDown_Click" Padding="10,3" Margin="0,0,0,4"
+                                        ToolTip="Move the picked category down: its items come later in the bag"/>
+                                <Button Content="Default" Command="{Binding SortDefaultCommand}" Padding="10,3"
+                                        ToolTip="Usable items first, then battle and field items, the equipment, and story items last"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding SortText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource GdCard}" Width="360">
+                    <StackPanel>
                         <TextBlock Text="ROM HEADER" Style="{StaticResource GdSection}"/>
                         <TextBlock Text="Internal title (21 characters)" Style="{StaticResource LufiaLabel}" Margin="0,0,0,2"/>
                         <TextBox Style="{StaticResource GdText}" MaxLength="21"

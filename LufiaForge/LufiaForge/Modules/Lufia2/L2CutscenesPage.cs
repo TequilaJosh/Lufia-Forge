@@ -245,8 +245,8 @@ public partial class L2CutscenesPage : ObservableObject
         if (_rom == null || Selected is not { } cutscene) return null;
         return cutscene.Entry.Head switch
         {
-            L2EventBlocks.TalkList => $"Talking to {cutscene.Title[11..]} on {MapName(_rom, cutscene.Map)} will do nothing; the steps stay in the ROM, unused.",
-            L2EventBlocks.TriggerList => $"{cutscene.Title} on {MapName(_rom, cutscene.Map)} will do nothing (the area stays on the Maps page); the steps stay in the ROM, unused.",
+            L2EventBlocks.TalkList => $"Talking to {cutscene.Title[11..]} on {MapName(_rom, cutscene.Map)} will do nothing; the project keeps a copy (Recover... on the Events page puts it back).",
+            L2EventBlocks.TriggerList => $"{cutscene.Title} on {MapName(_rom, cutscene.Map)} will do nothing (the area stays on the Maps page); the project keeps a copy (Recover... on the Events page puts it back).",
             _ => SceneDeleteDescription(cutscene),
         };
     }
@@ -256,7 +256,7 @@ public partial class L2CutscenesPage : ObservableObject
     private string SceneDeleteDescription(L2CutsceneItem cutscene)
     {
         int map = cutscene.Map, id = cutscene.Entry.Id;
-        string text = $"Scene {id:X2} of {MapName(_rom!, map)} goes. The steps stay in the ROM, unused.";
+        string text = $"Scene {id:X2} of {MapName(_rom!, map)} goes. The project keeps a copy, so Recover... on the Events page can put it back.";
         if (L2Cutscene.Starter(_rom!, map, id) != null)
             text += "\n\nIt plays when the party enters the map: that check goes too (left in, the game would go to a scene that isn't there and the screen would stay black).";
         var others = L2Cutscene.OtherGoTos(_rom!, map, id);
@@ -272,6 +272,8 @@ public partial class L2CutscenesPage : ObservableObject
         Editor.Unload();
         var rom = _rom;
         bool starter = cutscene.Entry.Head == L2EventBlocks.SceneList && L2Cutscene.Starter(rom, cutscene.Map, cutscene.Entry.Id) != null;
+        // its steps go into the project first (the Events page's Recover... puts it back)
+        var kept = L2Recovery.Keep(rom, cutscene.Map, cutscene.Entry, $"{cutscene.Title} ({MapName(rom, cutscene.Map)})");
         try
         {
             L2Rom.AllOrNothing(rom, () =>
@@ -282,10 +284,11 @@ public partial class L2CutscenesPage : ObservableObject
             });
         }
         catch (Exception ex) { Status = "Not deleted: " + ex.Message; Read(); return; }
+        if (kept != null && _main.Project != null) { _main.Project.Removed.Add(kept); _main.Project.RemovedChanged = true; }
         _main.NotifyRomModified($"Lufia II: removed \"{cutscene.Title}\" from {MapName(_rom, cutscene.Map)}" + (starter ? " (and its check on entering the map)" : ""));
         L2FlagUses.Invalidate();
         _filling = true; Selected = null; _filling = false;
         Read();
-        Status = "Removed.";
+        Status = kept != null && _main.Project != null ? "Removed (the project keeps a copy: Recover... on the Events page puts it back)." : "Removed.";
     }
 }

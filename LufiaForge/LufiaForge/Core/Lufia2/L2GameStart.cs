@@ -138,10 +138,10 @@ public static class L2GameStart
             p.First.Bytes.Length == p.Second.Bytes.Length && (p.First.Jumps.Count > 0 || p.First.Bytes.SequenceEqual(p.Second.Bytes)));
 
     // the start scene that shows the leader and fades in (2D 00 59 18 76), maybe with a cutscene after it
-    private static bool IsLeaderScene(RomBuffer rom, int scriptAt) => rom.ReadBytes(scriptAt, 5).SequenceEqual(new byte[] { 0x2D, 0x00, 0x59, 0x18, 0x76 });
+    internal static bool IsLeaderScene(RomBuffer rom, int scriptAt) => rom.ReadBytes(scriptAt, 5).SequenceEqual(new byte[] { 0x2D, 0x00, 0x59, 0x18, 0x76 });
 
     // a start scene that turns flags on and goes to a scene of the map (1A ff..., 1D cc nn..., 16 map scene point)
-    private static (List<int> Flags, int Scene)? Setter(RomBuffer rom, int position)
+    internal static (List<int> Flags, int Scene)? Setter(RomBuffer rom, int position)
     {
         var flags = new List<int>();
         for (int n = 0; n < 300 && position + 4 < rom.Length; n++)

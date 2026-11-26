@@ -88,7 +88,8 @@
             <TabItem Header="Credits" Style="{StaticResource LufiaSideTab}">
                 <local:L2CreditsView DataContext="{Binding Credits}"/>
             </TabItem>
-            <TabItem Header="Randomizer" Style="{StaticResource LufiaSideTab}">
+            <!-- randomizer's not ready for a release yet: hidden, put Visibility back to show it -->
+            <TabItem Header="Randomizer" Style="{StaticResource LufiaSideTab}" Visibility="Collapsed">
                 <local:L2RandomizerView DataContext="{Binding Randomizer}"/>
             </TabItem>
             <TabItem Header="Settings" Style="{StaticResource LufiaSideTab}">

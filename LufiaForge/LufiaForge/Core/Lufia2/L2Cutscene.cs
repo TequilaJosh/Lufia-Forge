@@ -1186,17 +1186,23 @@ public static class L2Cutscene
     // a character that only shows up in cutscenes: "Add a map character" at the top of the start-up script (skipped
     // once flag is on, if there is one), hidden right after the map's characters are made. cutscene steps put it on a
     // tile and show it. with hidden false it's a character that stands on its tile from the start (one to talk to).
-    // returns its actor id
-    public static int AddCast(RomBuffer rom, int map, int sprite, int flag, int x = 0, int y = 0, bool hidden = true) =>
-        L2Rom.AllOrNothing(rom, () => AddCastCore(rom, map, sprite, flag, x, y, hidden));
+    // returns its actor id. id >= 0 makes that character (one the start-up script doesn't make yet; its character
+    // start stays if it has one) and spriteByte >= 0 is the byte a script of this map makes the sprite with
+    public static int AddCast(RomBuffer rom, int map, int sprite, int flag, int x = 0, int y = 0, bool hidden = true, int id = -1, int spriteByte = -1) =>
+        L2Rom.AllOrNothing(rom, () => AddCastCore(rom, map, sprite, flag, x, y, hidden, id, spriteByte));
 
     // AddCast: its character start, create and hide get written all or none
-    private static int AddCastCore(RomBuffer rom, int map, int sprite, int flag, int x, int y, bool hidden)
+    private static int AddCastCore(RomBuffer rom, int map, int sprite, int flag, int x, int y, bool hidden, int wanted, int wantedByte)
     {
-        var used = L2EventBlocks.CharacterIds(rom, map);
-        int id = 0x50;
-        while (used.Contains(id)) id++;
-        if (id > 0x6F) throw new InvalidOperationException("The map has 32 characters already.");
+        int id = wanted;
+        if (id < 0)
+        {
+            var used = L2EventBlocks.CharacterIds(rom, map);
+            id = 0x50;
+            while (used.Contains(id)) id++;
+        }
+        else if (Creates(rom, map).ContainsKey(id)) throw new InvalidOperationException($"The start-up script makes character {id - 0x4F} already.");
+        if (id is < 0x50 or > 0x6F) throw new InvalidOperationException(wanted < 0 ? "The map has 32 characters already." : $"Character {id:X2} isn't one a map can have (50-6F).");
         int init = L2EventBlocks.InitScript(rom, map);
         var script = L2EventScript.Read(rom, init, L2EventBlocks.InitBase(init));
         if (script.Problem != null) throw new InvalidOperationException("The map's start-up script can't be changed: " + script.Problem);
@@ -1207,13 +1213,14 @@ public static class L2Cutscene
         if (hidden && L2EventBlocks.ReadLists(rom, block0).FirstOrDefault(e => e.Head == L2EventBlocks.GameList && e.Id == 0) is { } shown0 &&
             L2EventScript.Read(rom, block0 + shown0.Offset, block0).Problem is { } why0)
             throw new InvalidOperationException("The map's \"when shown\" event can't be changed: " + why0);
-        int spriteByte = L2Sprites.ToGame(rom, map, sprite, L2MapInfo.NewSpriteBytesUsed(rom, map, true));
+        int spriteByte = wantedByte >= 0 ? wantedByte : L2Sprites.ToGame(rom, map, sprite, L2MapInfo.NewSpriteBytesUsed(rom, map, true));
         // a character start of its own (the game finds a character's actor slot through it, without one the game's
         // own characters can take the slot): where it waits, standing still. its walk area is the whole map, since a
         // step (A3 00-03) out of the area gets refused (checked in the game: a character with a one-tile area didn't walk)
         int width = 255, height = 255;
         try { var mapData = L2Maps.Read(rom, map); width = Math.Min(255, mapData.Layers.Max(l => l.Width)); height = Math.Min(255, mapData.Layers.Max(l => l.Height)); } catch (Exception) { }
-        if (!L2MapInfo.AddRecord(rom, map, L2MapInfo.Characters, 8, new[] { (byte)(id - 0x4F), (byte)x, (byte)y, (byte)0, (byte)0, (byte)width, (byte)height, (byte)0x04 }))
+        bool hasStart = L2MapInfo.Records(rom, map, L2MapInfo.Characters, 8).Any(r => 0x4F + r.Bytes[0] == id);
+        if (!hasStart && !L2MapInfo.AddRecord(rom, map, L2MapInfo.Characters, 8, new[] { (byte)(id - 0x4F), (byte)x, (byte)y, (byte)0, (byte)0, (byte)width, (byte)height, (byte)0x04 }))
             throw new InvalidOperationException("The map's info block would be too big.");
         var first = script.Steps[0];
         var create = new L2Step { Bytes = new byte[] { 0x68, (byte)id, (byte)spriteByte } };

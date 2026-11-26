@@ -291,6 +291,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     // names for the drop-downs and descriptions
     private string[] _items = Array.Empty<string>(), _spells = Array.Empty<string>(), _songs = Array.Empty<string>(), _maps = Array.Empty<string>();
     private Dictionary<int, (string Name, int Sprite)> _who = new();
+    // the map characters the start-up script makes (a character start alone doesn't put one on the map)
+    private HashSet<int> _madeIds = new();
     // hero (1-6) -> the character that stands in for it on this map (same sprite, not in the party)
     private Dictionary<int, int> _heroStandIns = new();
     // the one naming of characters (L2Speakers) for this map
@@ -737,6 +739,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         _speakers = new L2Speakers(rom, map);
         for (int h = 0; h < 7; h++) _who[h] = (_speakers.Label(h), h);
         var sprites = L2MapInfo.CharacterSprites(rom, map);
+        try { _madeIds = L2Cutscene.Creates(rom, map).Keys.ToHashSet(); } catch (Exception) { _madeIds = new(); }
         _cast = L2Cutscene.CastIds(rom, map);
         string Made(int id) => _cast.Contains(id) ? ", made for cutscenes" : "";
         foreach (var (_, charRecord) in L2MapInfo.Records(rom, map, L2MapInfo.Characters, 8))
@@ -1310,7 +1313,29 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (L2EventScript.TextOpeners.Contains(def.Template[0])) { AddText(def.Template, "...", 0x01, at); return; }
         // a ring comes with what the game always does with one: it turns, closes in and goes, and the event waits for it
         if (IsRing(def.Template[0])) { AddRing(def.Template, at); return; }
-        Insert(at, new L2Step { Bytes = (byte[])def.Template.Clone() });
+        Insert(at, new L2Step { Bytes = WithMapCharacters(def, (byte[])def.Template.Clone()) });
+    }
+
+    // a menu step names characters 50 / 51: on a map without them it gets characters the map has (the one the picked
+    // step works on first, then the map's others, then Maxim), so a new step doesn't work on nobody
+    private byte[] WithMapCharacters(L2CommandDef def, byte[] bytes)
+    {
+        var fields = def.FieldsFor(bytes).Where(f => f.Kind is L2Kind.Who or L2Kind.WhoOrAll).ToList();
+        if (fields.Count == 0) return bytes;
+        var picked = SelectedLine >= 0 && _script != null && SelectedLine < _script.Steps.Count && _script.Steps[SelectedLine] is { IsText: false } near && L2EventCommands.Find(near.Op) is { } nearDef
+            ? nearDef.FieldsFor(near.Bytes).Where(f => f.Kind is L2Kind.Who or L2Kind.WhoOrAll).Select(f => SafeGet(f, near.Bytes)).Where(v => v >= 0x50 && _who.ContainsKey(v)).ToList()
+            : new List<int>();
+        var pool = picked.Concat(_madeIds.Where(k => k >= 0x50).OrderBy(k => k)).Distinct().ToList();
+        var taken = new HashSet<int>();
+        foreach (var field in fields)
+        {
+            int value = SafeGet(field, bytes);
+            if (value < 0x50 || _madeIds.Contains(value)) { taken.Add(value); continue; }
+            int instead = pool.FirstOrDefault(v => !taken.Contains(v), -1);
+            if (instead < 0) instead = taken.Contains(0x00) ? value : 0x00;
+            try { field.Set(bytes, instead); taken.Add(instead); } catch (Exception) { }
+        }
+        return bytes;
     }
 
     // a ring (on a ring number no other ring of the event uses) plus the game's steps that go with it
@@ -1562,7 +1587,10 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             if (_script.Steps[i].TextChanged && L2EventText.Check(_script.Steps[i].Text, _rom) is { } problem) { Status = $"Not saved: step {i + 1}: {problem}"; return false; }
         // the fitting adds steps (split texts, ends of effects, rings, redraws). if the write then fails the steps go
         // back to how they were, so the cards and the steps stay in step
+        // what the stage says first (where the leader is, who is hidden): the fitting below adds steps
+        var plan = PlanFromStage();
         var beforeFit = _script.TakeSnapshot();
+        var (shownFirst, leaderShown) = FitFromStage(plan);
         int fitted = FitTexts(all: false);
         int rings = FitRings();
         int ended = _event?.Entry != null ? FitEffects() : 0;
@@ -1570,9 +1598,22 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         // the last step has to end the event, or the game runs on into whatever follows
         bool added = false;
         if (!_script.Steps[^1].EndsFlow) { _script.Steps.Add(new L2Step { Bytes = new byte[] { 0x00 } }); added = true; }
+        // a scene made on another map (or a fade in put in one) for a map change of this event: taken back if the write fails
+        var arrivalsBefore = !_event.IsInit && L2EventFixes.ArrivalTroubles(_rom, _map, _script.Steps) ? _rom.ToArray() : null;
         try
         {
+            var mapFixes = arrivalsBefore != null ? L2EventFixes.FixArrivals(_rom, _map, _script.Steps) : new List<string>();
+            int head = _event.Entry?.Head ?? -1, id = _event.Entry?.Id ?? -1;
+            bool isInit = _event.IsInit;
             string result = _event.IsInit ? L2EventBlocks.SaveInit(_rom, _map, _script) : L2EventBlocks.Save(_rom, _map, _event.Entry!, _script);
+            // what changes the map: a character made in an event goes to the start-up script, Maxim flickering away gets
+            // a look-alike (part of the same Undo step)
+            mapFixes.AddRange(FixMapAfterSave(plan, head, id, isInit));
+            // a character the start-up script adds only once a flag is on, used by an event that turns the flag on:
+            // added always and hidden, and shown in the event (part of the same Undo step)
+            var flagFixes = new List<string>();
+            try { flagFixes = L2FlagCharacters.FixMap(_rom, _map); }
+            catch (Exception ex) { flagFixes.Add("(A character tied to a story flag couldn't be fixed: " + ex.Message + ")"); }
             _main.NotifyRomModified($"Lufia II: {MapName} event \"{_event.Title}\"");
             L2FlagUses.Invalidate();
             int keep = SelectedLine;
@@ -1589,14 +1630,19 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                      (fitted > 0 ? $" {fitted} text{(fitted > 1 ? "s were" : " was")} wider or longer than the box: the lines were broken to fit ({L2Events.BoxWidth} letters, {L2Events.BoxLines} lines a box, more boxes when needed)." : "") +
                      (ended > 0 ? " A colour, shaking or ring was still going at the end of the event: steps that end it were added before the end (the game's events always end them)." : "") +
                      (rings > 0 ? " A wait for a ring that nothing takes away (the game would wait there forever) now has the game's steps before it: the ring turns, closes in and goes." : "") +
-                     (drawn > 0 ? " The map was changed while the screen is off: \"Draw the map again\" was added after it (without it the game doesn't show the change)." : "");
+                     (drawn > 0 ? " The map was changed while the screen is off: \"Draw the map again\" was added after it (without it the game doesn't show the change)." : "") +
+                     (shownFirst > 0 ? $" A hidden character was put, turned or walked ({shownFirst} step{(shownFirst > 1 ? "s" : "")}; the game moves another character then): \"Show\" was put before it." : "") +
+                     (leaderShown > 0 ? $" The event ended with Maxim hidden (the player would walk about unseen): \"Show Maxim\" was put at the end{(leaderShown > 1 ? $" ({leaderShown} ends)" : "")}." : "") +
+                     (mapFixes.Count > 0 ? " " + string.Join(" ", mapFixes) : "") +
+                     (flagFixes.Count > 0 ? " " + string.Join(" ", flagFixes) : "");
             Saved?.Invoke(result);
             return true;
         }
         catch (Exception ex)
         {
             _script.Restore(beforeFit);   // (the End added too)
-            if (fitted + rings + ended + drawn > 0) Changed(true);
+            if (arrivalsBefore != null && !_rom.SameAs(arrivalsBefore)) _rom.ReplaceAll(arrivalsBefore);
+            if (fitted + rings + ended + drawn + shownFirst + leaderShown > 0) Changed(true);
             Status = "Not saved: " + ex.Message;
             return false;
         }
@@ -1766,7 +1812,9 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             if (!step.IsText && step.Op is 0x68 or 0x7B && _event is { IsInit: false })
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "This only works in the map's start-up script: in an event the game puts Maxim on that character's place (checked in the game). " +
-                             "To bring in a character here, use + Add a character in the Characters section.";
+                             (step.Op == 0x68 && _event.Entry?.Head != L2EventBlocks.GameList
+                                 ? "Saving does it the working way by itself: the start-up script makes the character, hidden, and this step shows it."
+                                 : "To bring in a character here, use + Add a character in the Characters section.");
             if (!step.IsText && step.Op == 0x83 && !(_event?.Entry is { Head: L2EventBlocks.GameList, Id: 2 }))
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "This only works in the \"Before the map loads\" event: anywhere else the event stops here (checked in the game). Use Go to another map or Leave through an exit instead.";
@@ -1792,10 +1840,16 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             {
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "The game never makes Maxim (the leader) flicker or vanish: it frees his place, and when the event ends he turns up on " +
-                             "another tile and the map's characters go. A map character that looks like him can flicker away instead (Test in the game does it by itself).";
+                             "another tile and the map's characters go. A map character that looks like him flickers away instead: saving does that by itself.";
                 vm.HeroFix = 0;
                 vm.HeroFixText = "Use a map character that looks like Maxim";
             }
+            if (step.IsText && step.End == 0x00 && _event?.Entry != null && Before(i)?.Actors.GetValueOrDefault(0) is { Visible: false })
+                vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
+                             "The event ends after this text with Maxim hidden: the player walks about unseen. " +
+                             (_start?.Actors.GetValueOrDefault(0) is { Visible: true } && _event.Entry.Head != L2EventBlocks.GameList
+                                 ? "Saving puts \"Show Maxim\" and an End after it by itself."
+                                 : "Show him again, or go to the next scene (Go to another map) before the end.");
             if (!step.IsText && step.Op == 0x00 && _event?.Entry != null)
             {
                 var (colour, shake, rings) = EffectsAt(i);
@@ -1808,7 +1862,10 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                                  $"The event ends with {string.Join(" and ", left)} still going: saving adds the steps that end it before this one.";
                 if (Before(i)?.Actors.GetValueOrDefault(0) is { Visible: false })
                     vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
-                                 "The event ends with Maxim hidden: the player walks about unseen. Show him again, or go to the next scene (Go to another map) before the end.";
+                                 "The event ends with Maxim hidden: the player walks about unseen. " +
+                                 (_start?.Actors.GetValueOrDefault(0) is { Visible: true } && _event.Entry.Head != L2EventBlocks.GameList
+                                     ? "Saving puts \"Show Maxim\" before the end by itself (or go to the next scene with Go to another map before it)."
+                                     : "Show him again, or go to the next scene (Go to another map) before the end.");
             }
             if (!step.IsText && L2EventCommands.Find(step.Op) is { } def && step.Op is not (0x2B or 0x2C))
             {
@@ -1832,6 +1889,20 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                     vm.HeroFixText = $"Use a map character that looks like {heroName}";
                     break;
                 }
+                // a map character nothing makes: the step works on whoever the game found last (a 68 of this event
+                // above it gets moved to the start-up script when saving)
+                if (vm.HeroFix < 0 && step.Op is not (0x68 or 0x7B))
+                    foreach (var paramDef in def.FieldsFor(step.Bytes))
+                    {
+                        if (paramDef.Kind is not (L2Kind.Who or L2Kind.WhoOrAll)) continue;
+                        int who = SafeGet(paramDef, step.Bytes);
+                        if (who is < 0x50 or >= 0x80 || _madeIds.Contains(who)) continue;
+                        if (_script.Steps.Take(i).Any(s => !s.IsText && s.Op == 0x68 && s.Bytes.Length >= 3 && s.Bytes[1] == who)) continue;
+                        vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
+                                     $"Nothing on this map makes character {who - 0x4F} (the start-up script doesn't), so the game works on another character here (the last one it found, or Maxim). " +
+                                     "Pick one of the map's characters, or add it with + Add a character in the Characters section.";
+                        break;
+                    }
                 // a map character hidden at this step: put, turned or walked, the game moves the leader instead (the
                 // game's own events never do it, 0 of 169 puts on a point, 0 of 606 turns)
                 if (vm.HeroFix < 0 && step.Op is 0x2F or 0x30 or 0x31 or 0x33 && Before(i) is { } state)
@@ -1843,7 +1914,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                         if (who < 0x10 || !state.Actors.TryGetValue(who, out var actor) || actor.Visible || !actor.Placed) continue;
                         vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                                      $"{L2EventCommands.Cap(Name(who))} is hidden at this step: the game skips a hidden character and moves another one instead (the last one the event moved, or Maxim). " +
-                                     "Show it first (Show a character, or A character appears on a point).";
+                                     "Show it first (Show a character, or A character appears on a point). Saving puts \"Show\" before it by itself for a cutscene character or one this event hid.";
                         break;
                     }
             }

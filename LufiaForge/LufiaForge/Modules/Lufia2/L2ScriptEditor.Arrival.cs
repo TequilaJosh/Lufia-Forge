@@ -27,10 +27,14 @@ public partial class L2ScriptEditor
             List<L2EventBlocks.Entry> scenes;
             try { scenes = L2EventBlocks.ReadLists(_rom!, block).Where(e => e.Head == L2EventBlocks.SceneList).ToList(); }
             catch (Exception) { scenes = new(); }
+            // the scene a new game plays (the Game start page's, made F0 up like Test's)
+            (int Map, int Scene, int Point) newGame;
+            try { newGame = L2MapEdit.NewGame(_rom!); } catch (Exception) { newGame = (-1, -1, -1); }
             foreach (var scene in scenes.OrderBy(e => e.Id >= 0xF0).ThenBy(e => e.Id))
             {
                 string first = Short(FirstText(_rom!, block + scene.Offset, block));
-                string what = scene.Id >= 0xF0 ? "a test start (made by Test in the game)"
+                string what = newGame.Map == map && newGame.Scene == scene.Id ? "the game start (a new game plays it by itself)"
+                    : scene.Id >= 0xF0 ? "a test start (made by Test in the game)"
                     : L2Cutscene.CheckArrival(_rom!, map, scene.Id) == L2Cutscene.ArrivalTrouble.NoFadeIn ? "never fades in, the screen would stay black"
                     : first.Length > 0 ? $"\"{first}\"" : "no text";
                 list.Add(new L2Option(scene.Id, $"scene {scene.Id:X2}: {what}"));
@@ -68,10 +72,10 @@ public partial class L2ScriptEditor
         {
             L2Cutscene.ArrivalTrouble.NoScene =>
                 $"Map {MapLabel(map)} has no scene {scene:X2}, so after the map change nothing fades the screen in: it stays black (checked in the game). " +
-                "Pick one of that map's scenes above, or make one with the button below.",
+                (map != _map && map >= 2 ? "Saving makes one there by itself (it shows Maxim and fades in), or pick one of that map's scenes above." : "Pick one of that map's scenes above, or make one with the button below."),
             L2Cutscene.ArrivalTrouble.NoFadeIn =>
                 $"Scene {scene:X2} of map {MapLabel(map)} never fades the screen in, so after the map change the screen stays black (checked in the game). " +
-                "The button below puts Show Maxim, Fade in and Wait for the fade at its top.",
+                (map != _map && map >= 2 ? "Saving puts Show Maxim, Fade in and Wait for the fade at its top by itself." : "The button below puts Show Maxim, Fade in and Wait for the fade at its top."),
             L2Cutscene.ArrivalTrouble.NoEvents => $"Map {MapLabel(map)} has no events, so nothing can play there: pick another map.",
             _ => "",
         };

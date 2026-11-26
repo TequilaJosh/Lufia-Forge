@@ -375,8 +375,8 @@ public static class L2EventCommands
         One(0xB9, "Fill a hero's IP gauge", Party, (b, _) => $"Fill {HeroName(b[1])}'s IP gauge", new byte[] { 0xB9, 0x00 }, "", ps: P("hero", L2Kind.Hero, 1, 6));
         One(0xBA, "Take off a hero's equipment", Party, (b, _) => $"Take off all of {HeroName(b[1])}'s equipment", new byte[] { 0xBA, 0x00 },
             "Used when a hero leaves for good; the items can be bought back in a shop.", 'D', ps: P("hero", L2Kind.Hero, 1, 6));
-        One(0x81, "A capsule monster joins", Party, (b, w) => $"{w.Capsule(b[1])} joins (and the event ends)", new byte[] { 0x81, 0x00 },
-            "Shows the capsule monster screen; the event ends there.", 'G', ps: P("capsule monster", L2Kind.Capsule, 1, 6));
+        One(0x81, "A capsule monster joins", Party, (b, w) => $"{w.Capsule(b[1])} joins", new byte[] { 0x81, 0x00 },
+            "Shows the capsule monster screen, then the event goes on with the next step (the game always ends it right after).", 'G', ps: P("capsule monster", L2Kind.Capsule, 1, 6));
         One(0x3C, "The party gathers on the leader", Party, (_, _) => "The party walks together onto the leader", new byte[] { 0x3C },
             "", waits: "until they are there");
         One(0x3D, "Line up the party", Party, (_, _) => "Line up the party behind the leader (after members join or leave)", new byte[] { 0x3D, 0x00 }, "", 'D');

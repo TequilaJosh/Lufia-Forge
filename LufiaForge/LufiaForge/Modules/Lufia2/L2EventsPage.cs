@@ -202,9 +202,11 @@ public partial class L2EventsPage : L2Page
         var others = scene ? L2Cutscene.OtherGoTos(Rom, _map, entry.Id) : new List<string>();
         string more = (starter ? "\n\nIt plays when the party enters the map: that check goes too (left in, the game would go to a scene that isn't there and the screen would stay black)." : "") +
                       (others.Count > 0 ? "\n\nThese still go to this scene, so the screen would stay black there: " + string.Join("; ", others) + ". Change or remove those steps too." : "");
-        var answer = System.Windows.MessageBox.Show($"Remove \"{SelectedEvent.Title}\" from the map? Its steps stay in the ROM, unused.{more}", "Lufia II events", System.Windows.MessageBoxButton.OKCancel);
+        var answer = System.Windows.MessageBox.Show($"Remove \"{SelectedEvent.Title}\" from the map? The project keeps a copy, so Recover... can put it back.{more}", "Lufia II events", System.Windows.MessageBoxButton.OKCancel);
         if (answer != System.Windows.MessageBoxResult.OK) return;
         string title = SelectedEvent.Title;
+        // its steps go into the project first: the next save on the map lays the block out over them (Recover... puts it back)
+        var kept = L2Recovery.Keep(Rom, _map, entry, $"{title} ({CurrentMapName})");
         Editor.Unload();
         try
         {
@@ -217,11 +219,58 @@ public partial class L2EventsPage : L2Page
             });
         }
         catch (Exception ex) { Status = "Not removed: " + ex.Message; FillEvents(null, false, keepEditor: false); return; }
+        if (kept != null && Main.Project != null) { Main.Project.Removed.Add(kept); Main.Project.RemovedChanged = true; }
         Main.NotifyRomModified($"Lufia II: removed \"{title}\" from {CurrentMapName}" + (starter ? " (and its check on entering the map)" : ""));
         L2FlagUses.Invalidate();
         FillEvents(null, false, keepEditor: false);
-        Status = "Removed." + (starter ? " Its check on entering the map went too." : "") + (others.Count > 0 ? " Still going to it: " + string.Join("; ", others) + "." : "");
+        Status = "Removed" + (kept != null && Main.Project != null ? " (the project keeps a copy: Recover... puts it back)." : ".") + (starter ? " Its check on entering the map went too." : "") + (others.Count > 0 ? " Still going to it: " + string.Join("; ", others) + "." : "");
         MarkRead();
+    }
+
+    // the removed events Recover... offers for the open map: the ones this project kept, then the ones found in the
+    // older copies in the project's folder (with copies, slower: each file gets read)
+    public List<L2Recovery.Found> Recoverable(bool copies)
+    {
+        var found = new List<L2Recovery.Found>();
+        if (Rom == null || _map < 0) return found;
+        if (Main?.Project is { } project)
+        {
+            found.AddRange(L2Recovery.InProject(Rom, project.Removed, _map));
+            if (copies)
+                foreach (var (path, when) in L2Recovery.Copies(System.IO.Path.GetDirectoryName(project.Path) ?? ""))
+                    if (L2Recovery.Open(path) is { } old)
+                        foreach (var copy in L2Recovery.InCopy(Rom, old, _map, System.IO.Path.GetFileName(path), when))
+                            // the same steps in several copies: the newest one is enough
+                            if (!found.Any(f => SameSteps(f.Script, copy.Script))) found.Add(copy);
+        }
+        return found;
+    }
+
+    // the events found in one rom or project file the user picked
+    public List<L2Recovery.Found> RecoverableIn(string path) =>
+        Rom == null || _map < 0 || L2Recovery.Open(path) is not { } old ? new() : L2Recovery.InCopy(Rom, old, _map, System.IO.Path.GetFileName(path), System.IO.File.GetLastWriteTime(path));
+
+    private static bool SameSteps(L2EventScript a, L2EventScript b) =>
+        a.Steps.Count == b.Steps.Count && a.Steps.Zip(b.Steps).All(p => p.First.IsText == p.Second.IsText && p.First.Text == p.Second.Text && p.First.Bytes.Length == p.Second.Bytes.Length &&
+            (p.First.Jumps.Count > 0 || p.First.Bytes.SequenceEqual(p.Second.Bytes)));
+
+    // puts a removed event back on the open map and opens it
+    public string RestoreEvent(L2Recovery.Found found)
+    {
+        if (Rom == null || Main == null || _map < 0) return "";
+        if (!AskBeforeLeaving()) return "Not put back: the open event has unsaved steps.";
+        Editor.Unload();
+        var rom = Rom;
+        (string Note, int Head, int Id) done;
+        try { done = L2Rom.AllOrNothing(rom, () => L2Recovery.Restore(rom, _map, found)); }
+        catch (Exception ex) { FillEvents(null, false, keepEditor: false); return "Not put back: " + ex.Message; }
+        Main.NotifyRomModified($"Lufia II: put back \"{found.Title}\" on {CurrentMapName}");
+        L2FlagUses.Invalidate();
+        var entry = L2EventBlocks.ReadLists(rom, L2Events.Block(rom, _map)).FirstOrDefault(e => e.Head == done.Head && e.Id == done.Id);
+        FillEvents(entry, false, keepEditor: false);
+        Status = done.Note;
+        MarkRead();
+        return done.Note;
     }
 
     // adds steps at the end of an event (the "continue another event" choice of a new event)

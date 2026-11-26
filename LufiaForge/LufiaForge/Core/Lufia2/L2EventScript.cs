@@ -68,9 +68,11 @@ public sealed class L2EventScript
     public static bool StopsFlow(byte[] bytes) => bytes.Length == 0 || bytes[0] switch
     {
         0x00 or 0x42 or 0x84 or 0x16 or 0x5E or 0x83 or 0xA5 or 0x1C or 0x12 or 0x02 or 0x11 or 0x5C or 0x5D => true,
-        // a shop, the church, a capsule monster joining and BC end the event too ($80:A350 -> $80:A368 clears the
-        // event's state, and 73 of the game's shops are followed by a 00 it never reaches)
-        0x18 or 0x19 or 0x81 or 0xBC => true,
+        // a shop, the church and BC end the event too ($80:A350 -> $80:A368 clears the event's state, then they yield,
+        // and 73 of the game's shops are followed by a 00 it never reaches). NOT 81 (a capsule monster joins): it clears
+        // the state too but then goes on with the next command, so the game puts a 00 after each of its 7 (found
+        // 2026-11-23 when a randomized guardian's 81 ran into the A5 game over behind it)
+        0x18 or 0x19 or 0xBC => true,
         0x5B => bytes.Length > 1 && bytes[1] is 3 or 6,
         _ => !L2Script.Commands.ContainsKey(bytes[0]),
     };

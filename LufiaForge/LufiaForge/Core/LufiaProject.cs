@@ -34,8 +34,13 @@ public sealed class LufiaProject
     // a flag's name or note changed since the last save (they don't change the rom)
     public bool FlagNotesChanged { get; set; }
 
-    // the project has changes the rom doesn't hold (map names, flag names)
-    public bool NamesChanged => MapNamesChanged || FlagNotesChanged;
+    // events taken off a map, kept so they can be put back (Lufia2.L2Recovery makes and reads Steps), newest last
+    public List<RemovedEvent> Removed { get; } = new();
+    // an event got removed since the last save
+    public bool RemovedChanged { get; set; }
+
+    // the project has changes the rom doesn't hold (map names, flag names, removed events kept)
+    public bool NamesChanged => MapNamesChanged || FlagNotesChanged || RemovedChanged;
 
     private byte[] _base;
 
@@ -89,6 +94,12 @@ public sealed class LufiaProject
                 if (flagNote.Value.ValueKind == JsonValueKind.Object)
                     project.FlagNotes[flagNote.Name] = new FlagNote(flagNote.Value.TryGetProperty("name", out var noteName) ? noteName.GetString() ?? "" : "",
                                                        flagNote.Value.TryGetProperty("note", out var noteText) ? noteText.GetString() ?? "" : "");
+        // (projects saved before 2026-11-23 have none)
+        if (zip.GetEntry("removed.json") != null)
+        {
+            try { project.Removed.AddRange(JsonSerializer.Deserialize<List<RemovedEvent>>(Read(zip, "removed.json")) ?? new()); }
+            catch (JsonException) { }
+        }
         return (project, ApplyDiff(project._base, Read(zip, "changes.bin")));
     }
 
@@ -128,6 +139,7 @@ public sealed class LufiaProject
         }
         MapNamesChanged = false;
         FlagNotesChanged = false;
+        RemovedChanged = false;
     }
 
     // saves the project with this rom as another file and leaves the project itself alone (its path, its unsaved
@@ -171,6 +183,7 @@ public sealed class LufiaProject
             Write(zip, "project.json", json);
             Write(zip, "base.sfc", _base);
             Write(zip, "changes.bin", MakeDiff(_base, rom));
+            if (Removed.Count > 0) Write(zip, "removed.json", JsonSerializer.SerializeToUtf8Bytes(Removed, new JsonSerializerOptions { WriteIndented = true }));
         }
     }
 
@@ -251,6 +264,9 @@ public sealed class LufiaProject
         return rom;
     }
 }
+
+// an event taken off a map (LufiaProject.Removed): where it was, what it was called, when, and its steps
+public sealed record RemovedEvent(int Map, int Head, int Id, string Title, DateTime When, string Steps);
 
 // a flag's name and note (LufiaProject.FlagNotes)
 public sealed record FlagNote(string Name, string Note);

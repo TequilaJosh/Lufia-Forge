@@ -743,6 +743,8 @@ public partial class MainViewModel
     }
 
     private int _picturesVersion = -1;
+    // what the checks before saving changed by themselves, shown again when the project is saved
+    private string? _fixNote;
 
     // the mini map and full-screen map pictures follow the world map: drawn again (only when what they're made of
     // changed) before the rom gets saved, played or exported
@@ -755,6 +757,26 @@ public partial class MainViewModel
             else Core.Maps.L1MapScreens.Refresh(rom);
         }
         catch (Exception ex) { StatusDetail = "The world map's mini map couldn't be drawn again: " + ex.Message; }
+        // the bag sort's item categories follow the item records
+        if (!rom.IsLufia2)
+        {
+            try { Core.ItemSortPatch.Refresh(rom); }
+            catch (Exception ex) { StatusDetail = "The bag sort's item categories couldn't be updated: " + ex.Message; }
+        }
+        // a path walked at a speed the game can't stop at (12, the old "Quick") paces past its goal for good
+        if (rom.IsLufia2)
+        {
+            try
+            {
+                var notes = Core.Lufia2.L2Paths.FixAllSpeeds(rom);
+                if (notes.Count > 0)
+                {
+                    _pendingChanges.AddRange(notes);
+                    _fixNote = StatusDetail = string.Join(" ", notes);
+                }
+            }
+            catch (Exception ex) { StatusDetail = "The paths' walking speeds couldn't be checked: " + ex.Message; }
+        }
         _picturesVersion = rom.Version;
     }
 
@@ -772,7 +794,8 @@ public partial class MainViewModel
             _savedRom = rom;
             OnPropertyChanged(nameof(WindowTitle));
             StatusMessage = quiet ? $"Project saved on its own at {DateTime.Now:HH:mm}." : $"Project \"{Project.Name}\" saved.";
-            StatusDetail = Project.Path;
+            StatusDetail = _fixNote ?? Project.Path;
+            _fixNote = null;
             return true;
         }
         catch (Exception ex)

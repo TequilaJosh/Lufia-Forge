@@ -24,8 +24,8 @@ public sealed class L2RandomizerOptions
     public bool Heroes { get; set; } = true;
     public bool MapMonsters { get; set; } = true;
     public bool Entrances { get; set; }
-    // the 16 new statuses (when the project has them): monsters' attacks cause them, monsters resist them, weapons
-    // cause them, armor resists them
+    // the 16 new statuses (put in when the project doesn't have them): monsters' attacks cause them, monsters resist
+    // them, weapons cause them, armor resists them
     public bool NewStatuses { get; set; } = true;
     public bool OpenWorld { get; set; }
     public bool StartWithAirship { get; set; }
@@ -46,8 +46,12 @@ public sealed class L2RandomizerOptions
     // open world: keys and field tools are guardian rewards (a random tool to start with), placed so the game can be
     // finished
     public bool KeyLogic { get; set; } = true;
-    // open world: the new game starts with a random hero, and maxim is one of the heroes a guardian frees
-    public bool RandomHero { get; set; }
+    // open world: the new game starts with a random hero, and maxim is one of the heroes a guardian frees. always on
+    // since 2026-11-23 (the page has no box for it any more), off only for kits
+    public bool RandomHero { get; set; } = true;
+    // the story (not the open world): the heroes join in each other's places, the game starts with whoever has maxim's.
+    // always on (no box on the page), off only for kits
+    public bool ShuffleJoins { get; set; } = true;
     // open world: the seven capsule monsters are guardian rewards (their own spots stay empty)
     public bool CapsuleRewards { get; set; } = true;
     // open world: townspeople who only chat say where the keys, tools, heroes and capsule monsters are
@@ -56,6 +60,31 @@ public sealed class L2RandomizerOptions
     public bool HintShop { get; set; } = true;
     // open world: the song of the last battle
     public FinalSong FinalBattleSong { get; set; }
+    // open world: the last battle with four random heroes
+    public bool RandomFinalParty { get; set; }
+    // gear trades IP attacks
+    public bool IpAttacks { get; set; }
+    // gear that changed a lot gets a ? at the end of its name
+    public bool RiddlerNames { get; set; }
+    // a bingo card beside the rom
+    public bool Bingo { get; set; }
+    // EXP and gold multiplied (1 = as they are)
+    public int ExpTimes { get; set; } = 1;
+    public int GoldTimes { get; set; } = 1;
+    // no battles on the world map
+    public bool NoWorldBattles { get; set; }
+    // the songs: as they are, swapped within their kind, all mixed
+    public MusicMode Music { get; set; }
+    // monsters look like other monsters in battle
+    public bool MonsterSprites { get; set; }
+    // the heroes' looks on the map
+    public HeroLookMode HeroLooks { get; set; }
+    // armor and jewelry that cast attack spells when used in battle (and may break)
+    public bool SpellGear { get; set; }
+    // monsters cast other spells
+    public bool MonsterSkills { get; set; }
+    // some chests in dungeons start a battle when opened
+    public bool MonsterChests { get; set; }
 }
 
 public enum FieldMonsterMode { AsTheyAre, Shuffled, Chase, Ambush, RunAway }
@@ -69,6 +98,8 @@ public sealed class L2RandomizerReport
     public List<string> Summary { get; } = new();
     public List<string> Spoiler { get; } = new();
     public List<string> Skipped { get; } = new();
+    // the bingo card, when one was asked for
+    public string? Bingo { get; set; }
 
     public string Text() =>
         $"Lufia Forge randomizer, seed {Seed}\r\n\r\n" + string.Join("\r\n", Summary) +
@@ -136,10 +167,23 @@ public static partial class L2Randomizer
         if (string.IsNullOrWhiteSpace(options.Seed)) options.Seed = NewSeed();
         var report = new L2RandomizerReport { Seed = options.Seed };
         double r = Math.Clamp(options.Randomness, 0, 1);
+        // the new statuses go in first when the project doesn't have them (their battle code, and the game's weaknesses
+        // move to their element table), so items and monsters can be handed them
+        if (options.NewStatuses && (options.Items || options.Monsters) && !L2StatusPatch.IsApplied(rom))
+            Step(report, "New statuses", () =>
+            {
+                L2StatusPatch.Apply(rom);
+                report.Summary.Add("New statuses: the 16 new statuses are in this game (the project didn't have them).");
+            });
         var catalog = new Catalog(rom);
+        var itemsBefore = options.RiddlerNames ? L2Battle.Items(rom) : null;
         // order matters a little: items first (their worth decides drops, chests and shops), then what uses them
         if (options.Items) Step(report, "Items and equipment", () => RandomizeItems(rom, catalog, options, r, report));
         if (options.EquipSlots) Step(report, "Equipment slots", () => RandomizeSlots(rom, catalog, options, r, report));
+        if (options.IpAttacks) Step(report, "IP attacks", () => ShuffleIpAttacks(rom, catalog, options, r, report));
+        if (options.SpellGear) Step(report, "Spell gear", () => SpellGear(rom, catalog, options, r, report));
+        // after everything that changes gear, before anything names it (shops, chests, the open world's texts)
+        if (itemsBefore != null) Step(report, "Riddler names", () => RiddlerNames(rom, catalog, itemsBefore, report));
         if (options.Spells) Step(report, "Spells", () => RandomizeSpells(rom, options, r, report));
         if (options.Monsters) Step(report, "Monsters", () => RandomizeMonsters(rom, catalog, options, r, report));
         if (options.Chests) Step(report, "Treasure", () => RandomizeChests(rom, catalog, options, r, report));
@@ -150,9 +194,25 @@ public static partial class L2Randomizer
         if (options.Entrances) Step(report, "Entrances", () => RandomizeEntrances(rom, options, report));
         if (options.OpenWorld) Step(report, "Open world", () => MakeOpenWorld(rom, catalog, options, report));
         else if (options.StartWithAirship) Step(report, "Airship", () => GiveAirship(rom, options, report));
+        // the story with the heroes in a random order, always (the open world picks its own starting hero). after the
+        // airship, which can change the new game's first scene
+        if (!options.OpenWorld && options.ShuffleJoins) Step(report, "Hero order", () => ShuffleJoins(rom, options, report));
         // after the open world: its guardians stand like the game's bosses
         if (options.FieldMonsters != FieldMonsterMode.AsTheyAre) Step(report, "Monster movements", () => FieldMonsterMoves(rom, options, report));
         if (options.OneHit) Step(report, "One hit", () => OneHitMonsters(rom, report));
+        // after the open world and the monsters of the maps: its battles are made of each map's monsters
+        if (options.MonsterChests) Step(report, "Monster chests", () => MonsterChests(rom, catalog, options, r, report));
+        if (options.ExpTimes > 1 || options.GoldTimes > 1) Step(report, "Boosts", () => Boosts(rom, options, report));
+        if (options.NoWorldBattles) Step(report, "No world map battles", () => NoWorldBattles(rom, report));
+        if (options.Music != MusicMode.AsTheyAre) Step(report, "Music", () => ShuffleMusic(rom, options, report));
+        if (options.MonsterSkills) Step(report, "Monster skills", () => MonsterSkills(rom, options, r, report));
+        if (options.MonsterSprites) Step(report, "Monster looks", () => MonsterLooks(rom, options, report));
+        // after the open world (its start gives a leading artea or lexis their poses)
+        if (options.HeroLooks != HeroLookMode.AsTheyAre) Step(report, "Hero looks", () => HeroLooks(rom, options, report));
+        // last: it reads what the run left
+        if (options.Bingo) Step(report, "Bingo", () => Bingo(rom, catalog, options, report));
+        // open world heroes just join, nobody follows behind
+        if (options.OpenWorld) Step(report, "Only the leader walks", () => LeaderWalksAlone(rom, report));
         // the mini map last: its pictures are drawn from the world map and places as the run left them
         if (options.MiniMap || L2MapScreens.IsInstalled(rom)) Step(report, "Mini map", () => AddMiniMap(rom, options, report));
         rom.FixChecksum();

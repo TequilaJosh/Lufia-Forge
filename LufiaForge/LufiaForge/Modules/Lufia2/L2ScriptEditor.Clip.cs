@@ -154,6 +154,8 @@ public partial class L2ScriptEditor
         var srcPoints = L2MapInfo.Records(_rom!, fromMap, L2MapInfo.Points, 3).ToDictionary(r => (int)r.Bytes[0], r => r.Bytes);
         var srcAreas = L2MapInfo.Records(_rom!, fromMap, L2MapInfo.Areas, 5).GroupBy(r => (int)r.Bytes[0]).ToDictionary(g => g.Key, g => g.First().Bytes);
         var there = new L2Speakers(_rom!, fromMap);
+        Dictionary<int, int> madeThere;
+        try { madeThere = L2Cutscene.Creates(_rom!, fromMap); } catch (Exception) { madeThere = new(); }
         foreach (var step in steps)
         {
             var def = L2EventCommands.Find(step.Op);
@@ -174,8 +176,16 @@ public partial class L2ScriptEditor
                     case L2Kind.Who:
                         choices = WhoChoices(false).Where(o => o.Value >= 0x07).ToList();
                         label = $"Character {value:X2} ({there.Label(value)})";
-                        to = choices.Any(o => o.Value == value) ? value : choices.FirstOrDefault()?.Value ?? value;
-                        if (!choices.Any(o => o.Value == value)) choices.Insert(0, new L2Option(value, $"{value:X2} keep it ({there.Label(value)}; not on this map)"));
+                        bool onThisMap = choices.Any(o => o.Value == value);
+                        to = onThisMap ? value : choices.FirstOrDefault()?.Value ?? value;
+                        if (!onThisMap) choices.Insert(0, new L2Option(value, $"{value:X2} keep it ({there.Label(value)}; not on this map)"));
+                        // a map character the other map makes: by default it gets added to this map, looking the same
+                        // (the steps would work on nobody otherwise)
+                        if (!onThisMap && value >= 0x50 && madeThere.TryGetValue(value, out int lookThere))
+                        {
+                            choices.Insert(0, new L2Option(L2PasteRef.CopyIt, $"add it to this map (looks like {L2Sprites.Name(lookThere)}, as there)"));
+                            to = L2PasteRef.CopyIt;
+                        }
                         break;
                     case L2Kind.Point:
                         choices = ChoicesOf(L2Kind.Point).ToList();
@@ -208,10 +218,40 @@ public partial class L2ScriptEditor
         drop = new HashSet<int>();
         var copies = new List<string>();
         var newIds = new Dictionary<(L2Kind, int), int>();
-        if (refs.Any(r => r.To == L2PasteRef.CopyIt))
+        // characters to add first: that moves the map's events, so the open event gets written before and read again after
+        var newCast = refs.Where(r => r.Kind == L2Kind.Who && r.To == L2PasteRef.CopyIt).ToList();
+        if (newCast.Count > 0)
+        {
+            if (HasPendingEdits && !SaveNow(quiet: true)) throw new InvalidOperationException("the open event couldn't be written first: " + Status);
+            var made = L2Cutscene.Creates(_rom!, fromMap);
+            var hiddenThere = L2Cutscene.HiddenWhenShown(_rom!, fromMap);
+            var startsThere = L2MapInfo.Records(_rom!, fromMap, L2MapInfo.Characters, 8).GroupBy(r => 0x4F + r.Bytes[0]).ToDictionary(g => g.Key, g => g.First().Bytes);
+            int width = 255, height = 255;
+            try { var mapData = L2Maps.Read(_rom!, _map); width = mapData.Layers.Max(l => l.Width); height = mapData.Layers.Max(l => l.Height); } catch (Exception) { }
+            int guard = _script != null && _event?.Entry != null && _event.Entry.Head != L2EventBlocks.SceneList ? L2Cutscene.OnceFlag(_script) : -1;
+            foreach (var castRef in newCast)
+            {
+                int sprite = made[castRef.From];
+                var start = startsThere.GetValueOrDefault(castRef.From);
+                int x = Math.Clamp(start?[1] ?? 0, 0, Math.Max(0, width - 1)), y = Math.Clamp(start?[2] ?? 0, 0, Math.Max(0, height - 1));
+                // hidden until a step shows it if it was hidden there too (a cutscene character), else standing there
+                int id = L2Cutscene.AddCast(_rom!, _map, sprite, guard, x, y, hidden: hiddenThere.Contains(castRef.From));
+                newIds[(L2Kind.Who, castRef.From)] = id;
+                copies.Add($"character {castRef.From - 0x4F} as character {id - 0x4F} ({L2Sprites.Name(sprite)}{(hiddenThere.Contains(castRef.From) ? ", hidden until a step shows it" : "")})");
+            }
+            _main!.NotifyRomModified($"Lufia II: map {_map:X2} characters from map {fromMap:X2}");
+            int keep = SelectedLine;
+            ReadMap();
+            var items = ItemsOf(_rom!, _map);
+            if (_event != null) _event = _event.IsInit ? items[0] : items.FirstOrDefault(item => item.Entry?.Head == _event.Entry?.Head && item.Entry?.Id == _event.Entry?.Id) ?? _event;
+            ReadScript(keep);
+            MarkRead();
+            _choices.Clear();
+        }
+        if (refs.Any(r => r.Kind != L2Kind.Who && r.To == L2PasteRef.CopyIt))
         {
             var edit = new L2MapEdit(_rom!, _map);
-            foreach (var copyRef in refs.Where(r => r.To == L2PasteRef.CopyIt))
+            foreach (var copyRef in refs.Where(r => r.Kind != L2Kind.Who && r.To == L2PasteRef.CopyIt))
             {
                 if (copyRef.Kind == L2Kind.Path)
                 {
@@ -245,6 +285,19 @@ public partial class L2ScriptEditor
             var bytes = (byte[])step.Bytes.Clone();
             foreach (var paramDef in def.FieldsFor(bytes))
             {
+                // a new sprite (FB-FD) is a slot of the map it's on: the same sprite may be another slot here, or none yet
+                if (paramDef.Kind == L2Kind.Sprite)
+                {
+                    try
+                    {
+                        int spriteByte = paramDef.Get(bytes);
+                        if (spriteByte is >= 0xFB and <= 0xFD)
+                            paramDef.Set(bytes, L2Sprites.ToGame(_rom!, _map, L2Sprites.ToEditor(_rom!, fromMap, spriteByte), L2MapInfo.NewSpriteBytesUsed(_rom!, _map, true)));
+                    }
+                    catch (InvalidOperationException ex) { throw new InvalidOperationException("a step's sprite can't be shown on this map: " + ex.Message); }
+                    catch (Exception) { }
+                    continue;
+                }
                 if (paramDef.Kind is not (L2Kind.Who or L2Kind.WhoOrAll or L2Kind.Point or L2Kind.Path or L2Kind.Area)) continue;
                 int value;
                 try { value = paramDef.Get(bytes); } catch (Exception) { continue; }

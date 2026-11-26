@@ -710,11 +710,17 @@ public sealed class L2MapEdit
         // someone else leads: 2B puts them in the walking party (they're in the party already, so only that), 2C 00 takes
         // maxim out of it (he isn't in the party, so only that)
         int lead = NewGameLeader(rom);
+        bool posed = false;
         if (lead != 0)
         {
+            // artea and lexis have no carrying or tool frames of their own, so they get copies of their walking ones
+            posed = L2Sprites.GivePoses(rom, lead);
             steps.Add(new L2Step { Bytes = new byte[] { 0x2B, (byte)lead } });
             steps.Add(new L2Step { Bytes = new byte[] { 0x2C, 0x00 } });
         }
+        // the world map shows the leader from its own frame list (maxim's in the game), so it gets the leader's frames too
+        // (after GivePoses, which can move artea's or lexis's). back to maxim's when he leads again
+        L2Sprites.SetWorldWalker(rom, lead);
         // the party the story has here: heroes join (2B, their "in the party" flag on) or leave (2C, flag off) like in the game
         var changes = PartyChanges(rom, party);
         foreach (var (hero, joins) in changes)
@@ -748,7 +754,8 @@ public sealed class L2MapEdit
         if (counters?.Count > 0) what.Add(string.Join(", ", counters.OrderBy(kv => kv.Key).Select(kv => $"counter {kv.Key:X2} = {kv.Value}")));
         if (place?.Count > 0) what.Add("persistent character" + (place.Count > 1 ? "s " : " ") + string.Join(" ", place.Select(p => p.Id.ToString("X2"))) + " here");
         if (party != null && party.Count > 0) what.Add("the party " + string.Join(", ", party.Select(h => L2EventCommands.HeroNames[h])));
-        return $"A new game now starts on map {map:X2} at point {point} with {string.Join(" and ", what)}.";
+        return $"A new game now starts on map {map:X2} at point {point} with {string.Join(" and ", what)}." +
+            (posed ? $" {L2Rom.Heroes[lead]}'s map sprite got copies of the walking frames for carrying and the tools (it had none)." : "");
     }
 
     // who leads the new game's party (0 = maxim, the game's own)

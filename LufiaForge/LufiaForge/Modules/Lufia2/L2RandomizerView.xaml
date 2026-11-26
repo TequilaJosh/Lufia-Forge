@@ -7,35 +7,86 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
         <StackPanel>
             <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"
-                       Text="Shuffles the game up from this project as it is: whatever it added (new monsters, the new statuses, more world maps, new maps) gets randomized too. Keys, dragon eggs and the field tools stay where the story needs them. The same seed and settings always make the same game. The idea and much of how it chooses come from abyssonym's Terror Wave randomizer."/>
+                       Text="Shuffles the game up from this project as it is. The same seed and settings always make the same game. Ideas from abyssonym's Terror Wave and from Beyond Chaos."
+                       ToolTip="Whatever the project added (new monsters, the new statuses, more world maps, new maps) gets randomized too. Keys, dragon eggs and the field tools stay where the story needs them. The idea and much of how it chooses come from abyssonym's Terror Wave randomizer; the extras are ideas from Beyond Chaos (the Final Fantasy VI randomizer). Lufia Forge's own code."/>
             <WrapPanel>
+                <StackPanel>
+                    <Border Style="{StaticResource GdCard}">
+                        <StackPanel Width="320">
+                            <TextBlock Text="SEED" Style="{StaticResource GdSection}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="New seed" Command="{Binding NewSeedCommand}" Padding="10,3" Margin="6,0,0,0"/>
+                                <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" Padding="3,2"
+                                         ToolTip="Share the seed (and the settings) and someone else gets the same game from the same project."/>
+                            </DockPanel>
+                            <TextBlock Text="RANDOMNESS" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
+                            <Slider Minimum="0" Maximum="1" Value="{Binding Randomness}" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                    ToolTip="How far stats, prices and items move from the game's own. Bosses move half as far."/>
+                            <TextBlock Text="{Binding RandomnessText}" Style="{StaticResource GdHint}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource GdCard}">
+                        <StackPanel Width="320">
+                            <TextBlock Text="MAKE IT" Style="{StaticResource GdSection}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="🎲  Make a ROM" Command="{Binding MakeRomCommand}" Style="{StaticResource LufiaButtonGold}" Padding="12,5"
+                                        ToolTip="Writes a new ROM next to the project, named with the seed, and a spoiler list (where everything went) beside it. The project stays as it is."/>
+                                <Button Content="Randomize the project..." Command="{Binding RandomizeProjectCommand}" Padding="10,3" Margin="8,0,0,0"
+                                        ToolTip="Changes the project itself, to keep building on the randomized game. Edit, Undo takes it all back in one step."/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource GdHint}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                            <TextBlock Text="{Binding Result}" TextWrapping="Wrap" Margin="0,8,0,0"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource GdHint}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource GdCard}">
+                        <StackPanel Width="320">
+                            <TextBlock Text="EXTRAS" Style="{StaticResource GdSection}"/>
+                            <CheckBox Content="IP attacks move to other gear" Style="{StaticResource GdCheck}" IsChecked="{Binding IpAttacks}"
+                                      ToolTip="Like Beyond Chaos's new skills: gear trades IP attacks with gear of about the same worth (wilder with more randomness), and the attacks' IP costs move a little. The Dual Blade keeps its own. The spoiler list says who has what."/>
+                            <CheckBox Content="Armor and jewelry that cast spells" Style="{StaticResource GdCheck}" IsChecked="{Binding SpellGear}"
+                                      ToolTip="Like Beyond Chaos's item break mode: some armor, shields, helmets, rings and jewels can be used in battle to cast an attack spell (pricier gear, stronger spells), and may break when used. The spoiler list says which, and how likely they are to break."/>
+                            <CheckBox Content="Monsters cast other spells" Style="{StaticResource GdCheck}" IsChecked="{Binding MonsterSkills}"
+                                      ToolTip="Like Beyond Chaos's random skills: every spell a monster (or boss) casts becomes another of the same kind and about the same strength: attack spells for attack spells, curses for curses, healing and boosts for healing and boosts."/>
+                            <CheckBox Content="Some chests hold monsters" Style="{StaticResource GdCheck}" IsChecked="{Binding MonsterChests}"
+                                      ToolTip="Like Beyond Chaos's monster-in-a-box: some chests in dungeons start a battle when you open them, against two to four of that dungeon's own monsters, and give their item after. More of them with more randomness. The spoiler list says which."/>
+                            <CheckBox Content="Monsters look like other monsters" Style="{StaticResource GdCheck}" IsChecked="{Binding MonsterSprites}"
+                                      ToolTip="Like Beyond Chaos's monster sprite mode, with Lufia II's own monsters: battle sprites trade places among sprites of the very same size, so every battle still fits on screen. Their names, stats and map looks stay."/>
+                            <CheckBox Content="A ? on gear that changed a lot" Style="{StaticResource GdCheck}" IsChecked="{Binding RiddlerNames}"
+                                      ToolTip="Like Beyond Chaos's riddler mode: weapons and armor whose stats, slot or IP attack changed a lot get a ? at the end of their name, so you know to look before you buy."/>
+                            <CheckBox Content="A bingo card beside the ROM" Style="{StaticResource GdCheck}" IsChecked="{Binding Bingo}"
+                                      ToolTip="Like Beyond Chaos's bingo: a 5 x 5 card of things to do (beat a monster, use an IP attack, cast a spell, get a capsule monster, find some gear) is written next to the ROM. The game doesn't know about it."/>
+                            <DockPanel Margin="0,2,0,0">
+                                <TextBlock Text="Music:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox SelectedIndex="{Binding Music}" ToolTip="Swapped: towns with towns, dungeons with dungeons, battle themes with battle themes. All mixed: any song anywhere. The opening, the ending and the jingles stay.">
+                                    <ComboBoxItem Content="As the game has it"/>
+                                    <ComboBoxItem Content="Swapped within their kind"/>
+                                    <ComboBoxItem Content="All mixed up"/>
+                                </ComboBox>
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock Text="Hero looks:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox SelectedIndex="{Binding HeroLooks}" ToolTip="Like Beyond Chaos's sprite swaps: on the map the heroes wear each other's looks, or all wear one hero's. Battles show them as usual.">
+                                    <ComboBoxItem Content="As the game has it"/>
+                                    <ComboBoxItem Content="Swapped among the heroes"/>
+                                    <ComboBoxItem Content="Everyone looks like one hero"/>
+                                </ComboBox>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
                 <Border Style="{StaticResource GdCard}">
-                    <StackPanel Width="360">
-                        <TextBlock Text="SEED" Style="{StaticResource GdSection}"/>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="New seed" Command="{Binding NewSeedCommand}" Padding="10,3" Margin="6,0,0,0"/>
-                            <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" Padding="3,2"/>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="Share the seed (and the settings) and someone else gets the same game from the same project."/>
-                        <TextBlock Text="RANDOMNESS" Style="{StaticResource GdSection}" Margin="0,14,0,0"/>
-                        <Slider Minimum="0" Maximum="1" Value="{Binding Randomness}" TickFrequency="0.05" IsSnapToTickEnabled="True"/>
-                        <TextBlock Text="{Binding RandomnessText}" Style="{StaticResource GdHint}"/>
-                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="How far stats, prices and items move from the game's own. Bosses move half as far."/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource GdCard}">
-                    <StackPanel Width="360">
+                    <StackPanel Width="320">
                         <TextBlock Text="WHAT TO RANDOMIZE" Style="{StaticResource GdSection}"/>
                         <CheckBox Content="Monsters (stats, EXP, gold, what they drop)" Style="{StaticResource GdCheck}" IsChecked="{Binding Monsters}"/>
-                        <CheckBox Content="Items and equipment (worth, stats, who can wear what)" Style="{StaticResource GdCheck}" IsChecked="{Binding Items}"/>
-                        <CheckBox Content="Equipment slots (armor may become a helmet, a ring...)" Style="{StaticResource GdCheck}" IsChecked="{Binding EquipSlots}"
+                        <CheckBox Content="Items and equipment (worth, stats, who wears what)" Style="{StaticResource GdCheck}" IsChecked="{Binding Items}"/>
+                        <CheckBox Content="Equipment slots (armor may become a helmet...)" Style="{StaticResource GdCheck}" IsChecked="{Binding EquipSlots}"
                                   ToolTip="Armor, shields, helmets, rings and jewels go in another slot now and then (weapons stay weapons). The menu's Strongest fills only weapon, armor, shield and helmet, as in the game."/>
                         <CheckBox Content="Spells (who learns them, MP, price)" Style="{StaticResource GdCheck}" IsChecked="{Binding Spells}"/>
                         <CheckBox Content="Treasure (what each chest holds)" Style="{StaticResource GdCheck}" IsChecked="{Binding Chests}"/>
                         <CheckBox Content="Shops (what they sell)" Style="{StaticResource GdCheck}" IsChecked="{Binding Shops}"/>
                         <CheckBox Content="Capsule monsters (stats)" Style="{StaticResource GdCheck}" IsChecked="{Binding Capsules}"/>
-                        <CheckBox Content="Heroes (stats, growth, starting equipment)" Style="{StaticResource GdCheck}" IsChecked="{Binding Heroes}"/>
+                        <CheckBox Content="Heroes (stats, growth, starting equipment)" Style="{StaticResource GdCheck}" IsChecked="{Binding Heroes}"
+                                  ToolTip="Whatever is ticked, the heroes always join in a random order: the game starts with whoever got Maxim's place, and each hero joins where another would (at that place's level). The texts still say the old names. The spoiler list says who is where."/>
                         <CheckBox Content="Monsters on the maps (who you meet where)" Style="{StaticResource GdCheck}" IsChecked="{Binding MapMonsters}"/>
                         <DockPanel Margin="0,2,0,4">
                             <TextBlock Text="How they walk:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -54,9 +105,15 @@
                         <CheckBox Content="Start with the airship (by Elcid)" Style="{StaticResource GdCheck}" IsChecked="{Binding Airship}"/>
                         <CheckBox Content="Add the mini map and full-screen world map" Style="{StaticResource GdCheck}" IsChecked="{Binding MiniMap}" IsEnabled="{Binding CanMiniMap}"/>
                         <TextBlock Text="{Binding MiniMapText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="20,0,0,6"/>
-                        <CheckBox Content="Open world" Style="{StaticResource GdCheck}" IsChecked="{Binding OpenWorld}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GdCard}">
+                    <StackPanel Width="320">
+                        <TextBlock Text="OPEN WORLD" Style="{StaticResource GdSection}"/>
+                        <CheckBox Content="Open world" Style="{StaticResource GdCheck}" IsChecked="{Binding OpenWorld}"
+                                  ToolTip="A new game starts in Elcid with the story over up to the Shrine of Daos: a random hero on their own with the airship by the town (Maxim is one of the heroes a guardian frees, and he joins for the ending). Guardians stand where the story's bosses were; six of them free a hero, who joins the party (only the leader walks on the map, nobody follows behind; with a full party you pick who leaves, or the hero waits there), and the rest give the keys, field tools or other items. Once every guardian is beaten, Iris in Elcid opens the way to the Shrine of Daos and the game's own ending."/>
                         <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="20,0,0,6"
-                                   Text="A new game starts in Elcid with the story over up to the Shrine of Daos: Maxim (or a random hero) on their own with the airship by the town. Guardians stand where the story's bosses were; six of them free a hero, and the rest give the keys, field tools or other items. Once every guardian is beaten, Iris in Elcid opens the way to the Shrine of Daos and the game's own ending. Leave it off for a project with its own story."/>
+                                   Text="A new game starts in Elcid with the story over up to the Shrine of Daos, as a random hero. Guardians stand where the story's bosses were: six free a hero who joins the party, the rest give keys, field tools or items. Beat them all and Iris in Elcid opens the way to the Shrine of Daos. Leave it off for a project with its own story."/>
                         <StackPanel Margin="20,0,0,6" IsEnabled="{Binding OpenWorld}">
                             <CheckBox Content="Keys and field tools are guardian rewards" Style="{StaticResource GdCheck}" IsChecked="{Binding KeyLogic}"
                                       ToolTip="Like Terror Wave: you start with what one of the first dungeons needs (a field tool, maybe a key), and the guardians hand out the other tools and the keys that open their dungeons' doors, in an order the game can always be finished in. The spoiler list says what each guardian gives and needs. Off: every key and tool from the start."/>
@@ -66,17 +123,18 @@
                                       ToolTip="Like Terror Wave: townspeople who only chat say where a key, field tool, hero or capsule monster is. Most hints are vague: the guardian that holds it, a monster that lives there, what the place looks like, how strong its monsters are. Now and then one names the place. The spoiler list has every hint and who says it."/>
                             <CheckBox Content="A hint shop in Elcid (a Dragon egg a hint)" Style="{StaticResource GdCheck}" IsChecked="{Binding HintShop}"
                                       ToolTip="Like Terror Wave: a seller beside Iris trades a plain hint (which guardian holds what) for each Dragon egg, keys and tools first, then heroes, then capsule monsters. They'll also go over the hints already bought."/>
-                            <CheckBox Content="Start as a random hero" Style="{StaticResource GdCheck}" IsChecked="{Binding RandomHero}"
-                                      ToolTip="The new game starts with any of the seven, and Maxim is one of the heroes a guardian frees. He joins on his own for the ending if he isn't in the party."/>
                             <CheckBox Content="Any boss in any room (unbalanced)" Style="{StaticResource GdCheck}" IsChecked="{Binding AnyBoss}"
                                       ToolTip="Guardians go anywhere, not to a room of about their strength. Best with the next box on."/>
                             <CheckBox Content="Scale guardians to their dungeon" Style="{StaticResource GdCheck}" IsChecked="{Binding ScaleGuardians}"
                                       ToolTip="A guardian's HP, attack, defense... (and EXP, gold) follow the strength of the room it's in. A boss also met elsewhere stays as it is."/>
-                            <CheckBox Content="The Sinistrals in a random order (the last one may be any)" Style="{StaticResource GdCheck}" IsChecked="{Binding ShuffleSinistrals}"/>
+                            <CheckBox Content="The Sinistrals in a random order" Style="{StaticResource GdCheck}" IsChecked="{Binding ShuffleSinistrals}"
+                                      ToolTip="The four Sinistrals come in any order in the Shrine of Daos, and the last one may be any of them."/>
+                            <CheckBox Content="A random party for the last battle" Style="{StaticResource GdCheck}" IsChecked="{Binding RandomFinalParty}"
+                                      ToolTip="Like Beyond Chaos: four of the seven heroes, picked at random, fight the last battle, whoever you traveled with. Heroes who didn't fight along are as strong as when they were freed. The spoiler list says who."/>
                             <DockPanel Margin="0,2,0,0">
                                 <TextBlock Text="Last battle music:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <ComboBox SelectedIndex="{Binding FinalSong}">
-                                    <ComboBoxItem Content="The Sinistrals' theme (the game's)"/>
+                                    <ComboBoxItem Content="Sinistrals' theme (the game's)"/>
                                     <ComboBoxItem Content="The last battle theme"/>
                                     <ComboBoxItem Content="The boss theme"/>
                                 </ComboBox>
@@ -84,19 +142,18 @@
                         </StackPanel>
                         <TextBlock Text="CHEATS" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
                         <CheckBox Content="Every monster dies in one hit" Style="{StaticResource GdCheck}" IsChecked="{Binding OneHit}"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource GdCard}">
-                    <StackPanel Width="360">
-                        <TextBlock Text="MAKE IT" Style="{StaticResource GdSection}"/>
-                        <Button Content="🎲  Make a randomized ROM" Command="{Binding MakeRomCommand}" Style="{StaticResource LufiaButtonGold}" Padding="14,5" HorizontalAlignment="Left"/>
-                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,10"
-                                   Text="Writes a new ROM next to the project, named with the seed, and a spoiler list (where everything went) beside it. The project stays as it is."/>
-                        <Button Content="Randomize this project..." Command="{Binding RandomizeProjectCommand}" Padding="14,4" HorizontalAlignment="Left"/>
-                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="Changes the project itself, to keep building on the randomized game. Edit, Undo takes it all back in one step."/>
-                        <TextBlock Text="{Binding Status}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                        <TextBlock Text="{Binding Result}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <CheckBox Content="No battles on the world map" Style="{StaticResource GdCheck}" IsChecked="{Binding NoWorldBattles}"
+                                  ToolTip="Walking and sailing the world map is calm. Dungeons keep their monsters."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="EXP:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ComboBox SelectedIndex="{Binding ExpTimes}" Width="60">
+                                <ComboBoxItem Content="x1"/><ComboBoxItem Content="x2"/><ComboBoxItem Content="x3"/><ComboBoxItem Content="x4"/>
+                            </ComboBox>
+                            <TextBlock Text="Gold:" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="14,0,6,0"/>
+                            <ComboBox SelectedIndex="{Binding GoldTimes}" Width="60">
+                                <ComboBoxItem Content="x1"/><ComboBoxItem Content="x2"/><ComboBoxItem Content="x3"/><ComboBoxItem Content="x4"/>
+                            </ComboBox>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </WrapPanel>

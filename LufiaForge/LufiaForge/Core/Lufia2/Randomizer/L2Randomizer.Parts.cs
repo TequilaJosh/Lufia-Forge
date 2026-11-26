@@ -9,11 +9,8 @@ public static partial class L2Randomizer
 
     private static bool StatusesOn(RomBuffer rom, L2RandomizerOptions options, L2RandomizerReport report)
     {
-        if (!options.NewStatuses) return false;
-        if (L2StatusPatch.IsApplied(rom)) return true;
-        if (!report.Skipped.Any(s => s.StartsWith("New statuses")))
-            report.Skipped.Add("New statuses: this project doesn't have them (give any monster one on the Monsters page to put them in).");
-        return false;
+        // Run puts them in first; when that couldn't be done, Skipped says why
+        return options.NewStatuses && L2StatusPatch.IsApplied(rom);
     }
 
     // a status step, or nothing when that script can't be changed
