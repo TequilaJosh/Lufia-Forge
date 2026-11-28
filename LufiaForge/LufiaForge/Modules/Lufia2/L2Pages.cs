@@ -270,6 +270,23 @@ public abstract partial class L2Page : ObservableObject
         labels.Select((l, i) => new L2Flag { Label = l, Bit = 1 << i, IsChecked = (value & 1 << i) != 0, Changed = changed }).ToList();
 
     protected static int FlagValue(IEnumerable<L2Flag> flags) => flags.Where(f => f.IsChecked).Sum(f => f.Bit);
+
+    // the game's 7 heroes (bits 0-6 of value) and the new ones (L2Heroes, bit 8 + n here): who can equip / learn
+    protected List<L2Flag> HeroFlags(int value, Func<int, bool> newCan, Action changed)
+    {
+        var flags = Flags(L2Rom.Heroes, value, changed);
+        int count = Rom != null ? L2Heroes.Count(Rom) : 0;
+        var names = L2Characters.AllNames;
+        for (int e = 0; e < count; e++)
+            flags.Add(new L2Flag { Label = names.ElementAtOrDefault(L2Characters.Count + e) ?? $"hero {L2Characters.Count + e + 1}", Bit = 1 << (8 + e), IsChecked = newCan(e), Changed = changed });
+        return flags;
+    }
+
+    // the new heroes' ticks of HeroFlags, each to set
+    protected void WriteNewHeroFlags(IEnumerable<L2Flag> flags, Action<int, bool> set)
+    {
+        foreach (var f in flags.Where(f => f.Bit >= 1 << 8)) set(System.Numerics.BitOperations.Log2((uint)f.Bit) - 8, f.IsChecked);
+    }
 }
 
 // monsters
@@ -583,7 +600,7 @@ public partial class L2ItemsPage : L2Page
         _item = L2Battle.ReadItem(Rom!, index);
         Name = _item.Name; Price = _item.Price; EquipType = _item.EquipType; Icon = _item.Icon;
         UseFlags = Flags(L2Battle.ItemUse, _item.Use, Edited);
-        EquipBy = Flags(L2Rom.Heroes, _item.EquipBy, Edited);
+        EquipBy = HeroFlags(_item.EquipBy, e => L2Heroes.CanEquip(Rom!, e, index), Edited);
         // every bonus word, the record's own or one Lufia Forge adds (the item loader hook puts it in)
         var added = L2AiScripts.ItemAddedWords(Rom!, index);
         string Ip(int attack) => attack >= 1 && attack <= _ipNames.Length ? "" : attack == 0 ? "" : "not an IP attack";
@@ -629,7 +646,8 @@ public partial class L2ItemsPage : L2Page
         if (_item == null) return null;
         _item.Name = Name; _item.Price = W(Price); _item.EquipType = B(EquipType); _item.Icon = B(Icon);
         ShowBack(() => { Price = _item.Price; Icon = _item.Icon; });
-        _item.Use = (byte)FlagValue(UseFlags); _item.EquipBy = (byte)FlagValue(EquipBy);
+        _item.Use = (byte)FlagValue(UseFlags); _item.EquipBy = (byte)(FlagValue(EquipBy) & 0xFF);
+        WriteNewHeroFlags(EquipBy, (e, can) => L2Heroes.SetEquip(Rom!, e, _item.Index, can));
         foreach (var word in Words)
         {
             if (word.InRecord) { _item.Values[word.Bit] = W(word.Value); if (word.Value != _item.Values[word.Bit]) { var wordCopy = word; ShowBack(() => wordCopy.Value = _item.Values[wordCopy.Bit]); } }
@@ -708,7 +726,7 @@ public partial class L2SpellsPage : L2Page
         int anim = L2Magic.SpellAnimation(Rom!, index);
         if (anim >= 0 && AnimationOptions.All(o => o.Value != anim)) AnimationOptions = AnimationOptions.Append(new L2Option(anim, $"Animation {anim:X2}")).ToList();
         Animation = _animAtLoad = anim;
-        LearnBy = Flags(L2Rom.Heroes, _spell.LearnBy, Edited);
+        LearnBy = HeroFlags(_spell.LearnBy, e => L2Heroes.CanLearn(Rom!, e, index), Edited);
         EffectText = EffectListing(Rom!, L2AiScripts.Kind.Spell, index);
         bool scriptAnim = L2AiScripts.Load(Rom!, L2AiScripts.Kind.Spell, index).Steps.Any(st => st.Op == 0x5A);
         AnimationNote = (scriptAnim ? "Its effect starts an animation of its own (a \"Battle animation\" step), which plays instead of this one. " : "")
@@ -743,7 +761,8 @@ public partial class L2SpellsPage : L2Page
         _spell.Name = Name; _spell.Mp = W(Mp); _spell.Price = W(Price); _spell.Target = B(Target);
         ShowBack(() => { Mp = _spell.Mp; Price = _spell.Price; });
         _spell.Flags = (byte)(_spell.Flags & 0x3F | (InMenu ? 0x40 : 0) | (InBattle ? 0x80 : 0));
-        _spell.LearnBy = (byte)FlagValue(LearnBy);
+        _spell.LearnBy = (byte)(FlagValue(LearnBy) & 0xFF);
+        WriteNewHeroFlags(LearnBy, (e, can) => L2Heroes.SetLearn(Rom!, e, _spell.Index, can));
         L2Battle.WriteSpell(Rom!, _spell);
         // the animation only when it was changed here (the Animations page gives spells animations too)
         if (Animation >= 0 && Animation != _animAtLoad && Animation != L2Magic.SpellAnimation(Rom!, _spell.Index))

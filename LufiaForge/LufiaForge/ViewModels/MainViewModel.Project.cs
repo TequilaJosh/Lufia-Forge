@@ -226,6 +226,9 @@ public partial class MainViewModel
         Open(entry.Path);
     }
 
+    // a project the app was started with (double clicked in explorer)
+    public void OpenAtStart(string path) => Open(path);
+
     private void Open(string path)
     {
         try

@@ -245,3 +245,16 @@ new-monster note's change wrote that record back to where it had been.)
   test code at $00:FE00 counts as taken).
 - Patches and hooks check the game's own bytes at the place they change before writing, and say so when another hack
   changed them.
+
+## Shared hook points (Lufia 1, `HookHub`, 2026-11-26)
+
+Two places in Lufia 1's code are wanted by more than one of Lufia Forge's patches: `$00:8249` (vblank right after the
+sprite upload: the mini map and the Ancient Cave's floor counter) and `$01:A3D3` (the end of the field's sprite
+builder: the mini map and the emote bubble). Only one JSL fits in the 4 bytes there, so the place gets a small
+hand-off routine (`LFHB` block): six JSL slots (empty ones call its RTL), then the site's own two instructions and an
+RTL. Every patch routine there already ends with those two instructions and leaves the registers as it found them,
+so it runs from a slot unchanged; both places' instructions only set A and `$3E`, running them twice is harmless.
+Install and remove order doesn't matter; the last one out puts the game's bytes back and frees the block. A site
+holding a JSL into Lufia Forge's own patch space (an older project with the cave or the emotes) moves into slot 0
+when the hub goes in. A JSL anywhere else is another hack's code: nothing hooks in there, and the mini map then goes
+in without the corner map (the full map on Select needs neither place).

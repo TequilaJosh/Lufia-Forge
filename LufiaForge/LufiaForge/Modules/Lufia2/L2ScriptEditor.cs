@@ -430,14 +430,15 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (_partyByHand) return;
         L2StoryParty.Result storyParty;
         try { storyParty = L2StoryParty.Of(_rom, _map, _event.Entry?.Head ?? -1, _event.Entry?.Id ?? -1, _flagsOn.ToList()); }
-        catch (Exception) { storyParty = new L2StoryParty.Result(new List<int> { 0 }, "Maxim"); }
+        catch (Exception) { storyParty = new L2StoryParty.Result(new List<int> { 0 }, L2EventCommands.HeroNames[0]); }
         _testOnly = storyParty.ForTest.ToHashSet();
         _fillingParty = true;
         TestParty.Clear();
-        for (int h = 1; h < 7; h++)
-            TestParty.Add(new L2StartFlagVm { Number = h, Label = L2EventCommands.HeroNames[h], IsOn = storyParty.Heroes.Contains(h), Changed = PartyChanged });
+        // the game's heroes and the new ones (8-10)
+        for (int h = 1; h < L2Characters.AllNames.Length; h++)
+            TestParty.Add(new L2StartFlagVm { Number = h, Label = L2Characters.AllNames[h], IsOn = storyParty.Heroes.Contains(h), Changed = PartyChanged });
         _fillingParty = false;
-        TestPartyWhy = "Maxim leads" + (storyParty.Heroes.Count > 1 ? "; the story's party here: " + storyParty.Why[(storyParty.Why.IndexOf(", ") + 2)..] : " alone: the story's party here has no one else (as far as the story flags show).");
+        TestPartyWhy = $"{L2EventCommands.HeroNames[0]} leads" + (storyParty.Heroes.Count > 1 ? "; the story's party here: " + storyParty.Why[(storyParty.Why.IndexOf(", ") + 2)..] : " alone: the story's party here has no one else (as far as the story flags show).");
         if (_script != null) Annotate();
     }
 
@@ -446,7 +447,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (_fillingParty) return;
         _partyByHand = true;
         int count = TestParty.Count(h => h.IsOn);
-        TestPartyWhy = "Picked by hand" + (count > L2StoryParty.MaxParty - 1 ? $": only {L2StoryParty.MaxParty - 1} can join Maxim, the first ones ticked are taken." : ".");
+        TestPartyWhy = "Picked by hand" + (count > L2StoryParty.MaxParty - 1 ? $": only {L2StoryParty.MaxParty - 1} can join {L2EventCommands.HeroNames[0]}, the first ones ticked are taken." : ".");
         if (_script != null) Annotate();
     }
 
@@ -837,7 +838,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     public string Name(int id)
     {
         if (id < 0) return "nobody";
-        if (id < 7) return L2EventCommands.HeroNames[id];
+        if (id < L2Characters.AllNames.Length) return L2Characters.AllNames[id];
         if (id == 0xFF) return "everyone";
         return _speakers?.Label(id, sprite: false) ?? L2EventCommands.DefaultWho(id);
     }
@@ -1047,7 +1048,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         var rom = _rom!;
         IEnumerable<L2Option> options = kind switch
         {
-            L2Kind.Hero => L2EventCommands.HeroNames.Select((n, i) => new L2Option(i, n)),
+            L2Kind.Hero => L2Characters.AllNames.Select((n, i) => new L2Option(i, n)),
             L2Kind.Item => _items.Select((n, i) => new L2Option(i, $"{i:X3} {n}")),
             L2Kind.Spell => _spells.Select((n, i) => new L2Option(i, $"{i:X2} {n}")),
             L2Kind.Song => _songs.Select((n, i) => new L2Option(i, $"{i:X2} {(n.Length > 0 ? n : "(empty)")}")),

@@ -7,7 +7,8 @@ namespace LufiaForge.Core;
 // scanning the clean us roms (refscan) and read in the code. when another hack moved a table it changed those bytes,
 // so the pages that edit that table stay read-only and nothing gets written over the hack's data (the old spot might
 // hold something else now). tables we move ourselves, or follow from the code (the monster table the fan hacks moved
-// to $D0:A000), count as in place
+// to $D0:A000), count as in place. the 10 heroes patch (L2Heroes) hooks the code reading the growth and starting
+// stats tables, which stay where they are
 public static class TableGuard
 {
     public sealed record Table(GameKind Game, string Name, string[] Pages, (int At, byte[] Bytes)[] Sites, Func<RomBuffer, bool>? MovedByLufiaForge = null)
@@ -34,8 +35,8 @@ public static class TableGuard
         new(GameKind.Lufia2, "capsule monster names", new[] { "Capsule monsters" }, new[] { S(0x142EA, "bf 58 d5 8e") }) { Old = (0x75558, 7 * 5) },
         new(GameKind.Lufia2, "capsule growth curves", new[] { "Capsule monsters" }, new[] { S(0x15348, "bf 20 f4 a6") }) { Old = (0x137420, 0x1E * 8) },
         new(GameKind.Lufia2, "capsule attacks", new[] { "Capsule monsters" }, new[] { S(0xF478, "bf 3b f6 97") }) { Old = (0xBF63B, 0x54 * 2) },
-        new(GameKind.Lufia2, "hero starting stats", new[] { "Characters" }, new[] { S(0xF95E, "b9 3c b9") }) { Old = (0xBB93C, 7 * 14) },
-        new(GameKind.Lufia2, "hero growth", new[] { "Characters" }, new[] { S(0xF8B2, "a9 2c b6") }) { Old = (0xBB62C, 7 * 0x70) },
+        new(GameKind.Lufia2, "hero starting stats", new[] { "Characters" }, new[] { S(0xF95E, "b9 3c b9") }, L2Heroes.IsApplied) { Old = (0xBB93C, 7 * 14) },
+        new(GameKind.Lufia2, "hero growth", new[] { "Characters" }, new[] { S(0xF8B2, "a9 2c b6") }, L2Heroes.IsApplied) { Old = (0xBB62C, 7 * 0x70) },
         new(GameKind.Lufia2, "new game records", new[] { "Characters" }, new[] { S(0xEC8A, "a2 a1 b2") }) { Old = (0x2B2A1, 0xF4) },
         new(GameKind.Lufia2, "Ancient Cave records", new[] { "Characters" }, new[] { S(0xED4C, "a2 95 b3") }) { Old = (0x2B395, 0xC0) },
         new(GameKind.Lufia2, "treasure", new[] { "Treasure" }, new[] { S(0x685D, "bf b5 b8 91") }) { Old = (0x8B8B5, 0x100) },

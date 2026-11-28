@@ -28,10 +28,10 @@ public sealed class L2Speakers
     private static int Hex(string text) => Convert.ToInt32(text, 16);
 
     // who a character drawn with that sprite is (a role for the generic sprites), or null
-    public static string? SpriteName(int sprite) => Names.Value.sprites.TryGetValue(sprite.ToString("X2"), out var name) ? name : null;
+    public static string? SpriteName(int sprite) => Names.Value.sprites.TryGetValue(sprite.ToString("X2"), out var name) ? L2Characters.Now(name) : null;
 
     // the name of story character id (10-4F): the one given on the Story characters tab, otherwise the game's own, or null
-    public static string? StoryName(int id) => L2FlagNotes.Name(L2FlagIndex.Kind.Character, id) ?? (Names.Value.story.TryGetValue(id.ToString("X2"), out var name) ? name : null);
+    public static string? StoryName(int id) => L2FlagNotes.Name(L2FlagIndex.Kind.Character, id) ?? (Names.Value.story.TryGetValue(id.ToString("X2"), out var name) ? L2Characters.Now(name) : null);
 
     // true if the sprite still shows that hero (its own or one of its poses)
     public static bool ShowsHero(int hero, int sprite) =>

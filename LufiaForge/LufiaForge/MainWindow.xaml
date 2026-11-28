@@ -205,39 +205,8 @@ Title="{Binding WindowTitle}"
                 </l2:Lufia2View>
             </TabItem>
 
-            <TabItem x:Name="MapTab" Header="🗺  Map Editor"    Style="{StaticResource LufiaTabItem}">
-                <me:MapEditorView x:Name="MapEditorView">
-                    <me:MapEditorView.DataContext>
-                        <me:MapEditorViewModel/>
-                    </me:MapEditorView.DataContext>
-                </me:MapEditorView>
-            </TabItem>
-
-            <TabItem x:Name="EventsTab" Header="💬  Events"         Style="{StaticResource LufiaTabItem}">
-                <ev:EventsView x:Name="EventsView">
-                    <ev:EventsView.DataContext>
-                        <ev:EventsViewModel/>
-                    </ev:EventsView.DataContext>
-                </ev:EventsView>
-            </TabItem>
-
-            <TabItem x:Name="CutscenesTab" Header="🎬  Cutscenes"     Style="{StaticResource LufiaTabItem}">
-                <cs:CutscenesView x:Name="CutscenesView">
-                    <cs:CutscenesView.DataContext>
-                        <cs:CutscenesViewModel/>
-                    </cs:CutscenesView.DataContext>
-                </cs:CutscenesView>
-            </TabItem>
-
-            <TabItem x:Name="TextTab" Header="📝  Text Editor" Style="{StaticResource LufiaTabItem}">
-                <te:TextEditorView x:Name="TextEditorView">
-                    <te:TextEditorView.DataContext>
-                        <te:TextEditorViewModel/>
-                    </te:TextEditorView.DataContext>
-                </te:TextEditorView>
-            </TabItem>
-
-            <TabItem x:Name="GameDataTab" Header="⚔  Game Data"     Style="{StaticResource LufiaTabItem}">
+            <!-- lufia 1: everything down the left side (world editors, then game data), as the lufia ii tab -->
+            <TabItem x:Name="GameDataTab" Header="⚔  Lufia" Style="{StaticResource LufiaTabItem}">
                 <gd:GameDataView x:Name="GameDataView">
                     <gd:GameDataView.DataContext>
                         <gd:GameDataViewModel/>

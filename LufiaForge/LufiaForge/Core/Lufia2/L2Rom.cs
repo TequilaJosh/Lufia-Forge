@@ -391,5 +391,5 @@ public static class L2Rom
     }
 
     // the seven heroes the way the equip / learn bits name them
-    public static readonly string[] Heroes = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    public static string[] Heroes => L2Characters.Names;
 }

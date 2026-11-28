@@ -41,7 +41,7 @@ public static class EmotePatch
     private static bool Matches(RomBuffer rom, int offset, byte[] expected) => offset >= 0 && offset + expected.Length <= rom.Length && rom.ReadBytes(offset, expected.Length).SequenceEqual(expected);
 
     public static bool IsOriginal(RomBuffer rom) =>
-        Matches(rom, Hook1Site, Hook1Original) && Matches(rom, Hook1bSite, Hook1bOriginal) && Matches(rom, Hook2Site, Hook2Original) && Matches(rom, NmiSite, NmiOriginal);
+        Matches(rom, Hook1Site, Hook1Original) && Matches(rom, Hook1bSite, Hook1bOriginal) && HookHub.CanAttach(rom, HookHub.SpritesBuilt) && Matches(rom, NmiSite, NmiOriginal);
 
     public static bool IsApplied(RomBuffer rom) => BlockOffset(rom) > 0;
 
@@ -72,6 +72,8 @@ public static class EmotePatch
             throw new InvalidOperationException("The event dispatcher hook isn't the one Lufia Forge expects, so the emote command can't be added safely.");
         if (rom.Length < MapWriter.ExpandedSize) rom.Expand(MapWriter.ExpandedSize);
         var freeSpace = ExpansionSpace.Load(rom);
+        // its end-of-sprites routine sits on the shared hook point (HookHub, the mini map uses it too)
+        if (oldBlock > 0) HookHub.DetachBlock(rom, HookHub.SpritesBuilt, oldBlock);
         if (oldBlock > 0) freeSpace.Free(oldBlock);
         var probe = Build(0x808000);
         int blockOffset = freeSpace.AllocateInOneBank(probe.Length, ExpansionSpace.Kind.Patch, 31);
@@ -82,7 +84,7 @@ public static class EmotePatch
         rom.WriteBytes(renameRoutine + CmdSiteInRename, To(0x5C, CmdOffset));
         rom.WriteBytes(Hook1Site, To(0x22, Hook1Offset)); rom.WriteBytes(Hook1Site + 4, new byte[] { 0xEA, 0xEA });
         rom.WriteBytes(Hook1bSite, To(0x22, Hook1bOffset));
-        rom.WriteBytes(Hook2Site, To(0x22, Hook2Offset));
+        HookHub.Attach(rom, HookHub.SpritesBuilt, blockSnes + Hook2Offset);
         rom.WriteBytes(NmiSite, To(0x22, NmiOffset)); rom.WriteByte(NmiSite + 4, 0xEA);
         rom.FixChecksum();
     }
@@ -117,7 +119,7 @@ public static class EmotePatch
         rom.WriteBytes(RenamePatch.RoutineOffset(rom) + CmdSiteInRename, CmdOriginal);
         rom.WriteBytes(Hook1Site, Hook1Original);
         rom.WriteBytes(Hook1bSite, Hook1bOriginal);
-        rom.WriteBytes(Hook2Site, Hook2Original);
+        HookHub.DetachBlock(rom, HookHub.SpritesBuilt, block);
         rom.WriteBytes(NmiSite, NmiOriginal);
         var freeSpace = ExpansionSpace.Load(rom);
         freeSpace.Free(block);

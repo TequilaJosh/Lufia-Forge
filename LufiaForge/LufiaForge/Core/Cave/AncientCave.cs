@@ -79,7 +79,7 @@ public static partial class AncientCave
         Matches(rom, GameOverSite, GameOverOriginal) && Matches(rom, ChestSite, ChestOriginal) && Matches(rom, MsgSite, MsgOriginal) &&
         Matches(rom, SaveNameSite, SaveNameOriginal) && Matches(rom, GroupsSite, GroupsOriginal) && Matches(rom, PaletteSite, PaletteOriginal) &&
         Matches(rom, CountLoopSite, CountLoopOriginal) && Matches(rom, SetupLoopSite, SetupLoopOriginal) &&
-        Matches(rom, HudOamSite, HudOamOriginal) && Matches(rom, HudNmiSite, HudNmiOriginal) && Matches(rom, GoldSite, GoldOriginal) &&
+        Matches(rom, HudOamSite, HudOamOriginal) && HookHub.CanAttach(rom, HookHub.VBlank) && Matches(rom, GoldSite, GoldOriginal) &&
         Matches(rom, ExpSite, ExpOriginal);
 
     public static bool IsApplied(RomBuffer rom) => Read(rom) != null;
@@ -189,6 +189,8 @@ public static partial class AncientCave
         }
 
         var freeSpace = ExpansionSpace.Load(rom);
+        // the floor counter's vblank routine sits on the shared hook point (HookHub): the old block's comes off first
+        if (oldCave != null) HookHub.DetachBlock(rom, HookHub.VBlank, oldCave.Block);
         if (oldCave != null) freeSpace.Free(oldCave.Block);
         var probe = Assemble(rom, map1, map2, saveFlag, finalFlag, caveOnly, locked, shopFlags).Build(0x808000);
         int blockOffset = freeSpace.AllocateInOneBank(Header + probe.Length, ExpansionSpace.Kind.Patch, 32);
@@ -214,7 +216,7 @@ public static partial class AncientCave
         rom.WriteBytes(GoldSite, Jsl("GoldHook")); rom.WriteByte(GoldSite + 4, 0xEA);
         rom.WriteBytes(ExpSite, Jsl("ExpHook"));
         rom.WriteBytes(HudOamSite, Jsl("HudOam")); rom.WriteByte(HudOamSite + 4, 0xEA);
-        rom.WriteBytes(HudNmiSite, Jsl("HudNmi"));
+        HookHub.Attach(rom, HookHub.VBlank, blockSnes + Header + asm.Offset("HudNmi"));
         if (caveOnly)
         {
             if (rom.ReadByte(SaveSite) == 0x22) rom.WriteBytes(SaveSite, SaveOriginal);
@@ -257,7 +259,7 @@ public static partial class AncientCave
         rom.WriteBytes(GoldSite, GoldOriginal);
         rom.WriteBytes(ExpSite, ExpOriginal);
         rom.WriteBytes(HudOamSite, HudOamOriginal);
-        rom.WriteBytes(HudNmiSite, HudNmiOriginal);
+        HookHub.DetachBlock(rom, HookHub.VBlank, info.Block);
         if (rom.ReadByte(SaveSite) == 0x22) rom.WriteBytes(SaveSite, SaveOriginal);
         if (!rom.ReadBytes(LoadSite, 4).SequenceEqual(LoadOriginal)) rom.WriteBytes(LoadSite, LoadOriginal);
         RemoveEntrance(rom);

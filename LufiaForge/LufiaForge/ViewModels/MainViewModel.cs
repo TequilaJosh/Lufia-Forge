@@ -42,6 +42,8 @@ public partial class MainViewModel : ObservableObject
     partial void OnRomBufferChanged(RomBuffer? value)
     {
         History.Attach(value);
+        // lufia 2 hero names in the app follow this rom (renamed heroes)
+        Core.Lufia2.L2Characters.NamesRom = value;
         SaveRomCommand.NotifyCanExecuteChanged();
         SaveRomAsCommand.NotifyCanExecuteChanged();
         SaveProjectCommand.NotifyCanExecuteChanged();

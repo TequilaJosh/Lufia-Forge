@@ -146,9 +146,9 @@ public static class L2Conditions
                     break;
                 case KCounter: fields.Add(Byte("counter", L2Kind.Variable, 1)); fields.Add(Cmp()); fields.Add(Byte("value", L2Kind.Number, 2)); break;
                 case KItems: fields.Add(Word("item", L2Kind.Item, 1)); fields.Add(Cmp()); fields.Add(Word("how many", L2Kind.Word, 3)); break;
-                case KHp or KMp: fields.Add(Byte("hero", L2Kind.Hero, 1, 6)); fields.Add(Cmp()); fields.Add(Word("value", L2Kind.Word, 2)); break;
-                case KSpell: fields.Add(Byte("hero", L2Kind.Hero, 1, 6)); fields.Add(Byte("spell", L2Kind.Spell, 2)); break;
-                case KLevel: fields.Add(Byte("hero", L2Kind.Hero, 1, 6)); fields.Add(Cmp()); fields.Add(Byte("level", L2Kind.Number, 2)); break;
+                case KHp or KMp: fields.Add(Byte("hero", L2Kind.Hero, 1, L2Heroes.Total - 1)); fields.Add(Cmp()); fields.Add(Word("value", L2Kind.Word, 2)); break;
+                case KSpell: fields.Add(Byte("hero", L2Kind.Hero, 1, L2Heroes.Total - 1)); fields.Add(Byte("spell", L2Kind.Spell, 2)); break;
+                case KLevel: fields.Add(Byte("hero", L2Kind.Hero, 1, L2Heroes.Total - 1)); fields.Add(Cmp()); fields.Add(Byte("level", L2Kind.Number, 2)); break;
                 case KFacing: fields.Add(L2ParamDef.Pick("facing", at + 2, L2EventCommands.Facings)); break;
                 case KDefeated: fields.Add(Byte("field monster", L2Kind.Who, 1)); break;
                 case KIfTrue or KIfFalse: fields.Add(L2ParamDef.Jump("step", jump++)); break;

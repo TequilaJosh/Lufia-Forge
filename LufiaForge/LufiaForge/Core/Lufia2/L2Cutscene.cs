@@ -656,7 +656,7 @@ public static class L2Cutscene
         state.Frames = 6;
         L2StageState.Actor A(int id)
         {
-            if (!state.Actors.TryGetValue(id, out var actor)) state.Actors[id] = actor = new L2StageState.Actor { Id = id, Sprite = id < 7 ? id : -1 };
+            if (!state.Actors.TryGetValue(id, out var actor)) state.Actors[id] = actor = new L2StageState.Actor { Id = id, Sprite = id < 7 ? id : L2Heroes.MapSpriteOf(id) };
             return actor;
         }
         var bytes = step.Bytes;
@@ -1297,7 +1297,7 @@ public static class L2Cutscene
         }
         catch (Exception) { }
         string extra = clash + (need.Count == 0 ? "" : $" Story flag{(need.Count > 1 ? "s" : "")} {string.Join(" ", need.Select(f => f.ToString("X2")))} {(need.Count > 1 ? "are" : "is")} on too: the map makes the cutscene's characters only then.") +
-                       (place.Count == 0 ? "" : $" Persistent character{(place.Count > 1 ? "s" : "")} {string.Join(" ", place.Select(p => p.Id.ToString("X2")))} {(place.Count > 1 ? "are" : "is")} sent here first, as the story does.");
+                       (place.Count == 0 ? "" : $" Story character{(place.Count > 1 ? "s" : "")} {string.Join(", ", place.Select(p => p.Map == map ? p.Id.ToString("X2") : $"{p.Id:X2} (to map {p.Map:X2}, where the cutscene goes on)"))} {(place.Count > 1 ? "are" : "is")} sent first, as the story does.");
         if (head == L2EventBlocks.SceneList && Starter(rom, map, id) is { } starter)
         {
             // the "on entering" check: its flag on when it must be, the played flag and a must-be-off flag off
@@ -1416,7 +1416,8 @@ public static class L2Cutscene
             if (who >= 0) usedFirst.Add(who);
         }
         var start = L2Persistent.Start(rom);
-        var here = L2Persistent.On(L2Persistent.All(rom), map);
+        var all = L2Persistent.All(rom);
+        var here = L2Persistent.On(all, map);
         foreach (int actor in used.Where(actor => actor is >= L2Persistent.First and < L2Persistent.First + L2Persistent.Count).OrderBy(actor => actor))
         {
             if (sentByCutscene.Contains(actor) || start.Any(x => x.Id == actor && x.Map == map) || !start.Any(x => x.Id == actor)) continue;
@@ -1424,7 +1425,76 @@ public static class L2Cutscene
             if (here.FirstOrDefault(persistentPlace => persistentPlace.Id == actor) is { } persistentPlace) place.Add((actor, map, persistentPlace.Spot));
             else if (stages.Count > 0) place.Add((actor, map, 1));
         }
+        PlaceForLaterScenes(rom, map, head == L2EventBlocks.SceneList ? id : -1, script, start, all, place);
         return (flags, place);
+    }
+
+    // a cutscene that goes on to another map's scene (16 map scene point, a few deep): the story characters those scenes
+    // use get sent to their place there too, unless a cutscene on the way sends them itself. the game only draws one on
+    // the map it was sent to, and a step that puts a missing one on a point moves the last character the script named
+    // instead ($80:BF6F leaves the slot as it was): Artemis's map 90 cave event goes on to map 89 scene 01, whose step 8
+    // put Lexis on the princess's point because only an earlier talk in Clamento sends her to map 89
+    private static void PlaceForLaterScenes(RomBuffer rom, int map, int scene, L2EventScript script, List<L2Persistent.Place> start,
+        List<L2Persistent.Place> all, List<(int Id, int Map, int Spot)> place)
+    {
+        // one an earlier scene uses is wanted where that scene is (a new game puts it there or it's sent there), not sent
+        // ahead: the scenes on the way move it on themselves
+        var placed = place.Select(p => p.Id).ToHashSet();
+        placed.UnionWith(ActorsUsed(script, -1, -1));
+        var sentOnTheWay = new HashSet<(int Id, int Map)>();
+        var seen = new HashSet<(int Map, int Scene)> { (map, scene) };
+        var queue = new Queue<(int Map, int Scene, int Depth)>();
+        void Follow(L2EventScript from, int depth)
+        {
+            foreach (var step in from.Steps)
+            {
+                var bytes = step.Bytes;
+                if (step.IsText || bytes.Length < 4) continue;
+                if (step.Op == 0x35) sentOnTheWay.Add((bytes[1], bytes[2]));
+                // scenes F0 up are test starts
+                else if (step.Op == 0x16 && bytes[2] < 0xF0 && seen.Add((bytes[1], bytes[2]))) queue.Enqueue((bytes[1], bytes[2], depth + 1));
+            }
+        }
+        Follow(script, 0);
+        int maps = L2Maps.Count(rom);
+        while (queue.Count > 0)
+        {
+            var (toMap, toScene, depth) = queue.Dequeue();
+            if (depth > 4 || toMap < 2 || toMap >= maps) continue;
+            L2EventScript later;
+            try
+            {
+                int block = L2Events.Block(rom, toMap);
+                var entry = block < 0 ? null : L2EventBlocks.ReadLists(rom, block).FirstOrDefault(e => e.Head == L2EventBlocks.SceneList && e.Id == toScene && e.IsScript);
+                if (entry == null) continue;
+                later = L2EventScript.Read(rom, block + entry.Offset, block);
+            }
+            catch (Exception) { continue; }
+            if (later.Problem != null) continue;
+            // ones the scene sends here itself before it uses them are left to it
+            var usedFirst = new HashSet<int>();
+            var sentByScene = new HashSet<int>();
+            foreach (var step in later.Steps)
+            {
+                var bytes = step.Bytes;
+                if (step.IsText) continue;
+                if (step.Op == 0x35 && bytes.Length >= 4 && bytes[2] == toMap && !usedFirst.Contains(bytes[1])) sentByScene.Add(bytes[1]);
+                int who = ActorFirst.Contains(step.Op) && bytes.Length >= 2 ? bytes[1] : step.Op == 0x33 && bytes.Length >= 3 ? bytes[2] : -1;
+                if (who >= 0) usedFirst.Add(who);
+            }
+            var there = L2Persistent.On(all, toMap);
+            bool hasStarts = L2MapInfo.Records(rom, toMap, L2MapInfo.Characters, 8).Any();
+            var laterUsed = ActorsUsed(later, L2EventBlocks.SceneList, toScene);
+            foreach (int actor in laterUsed.Where(a => a is >= L2Persistent.First and < L2Persistent.First + L2Persistent.Count).OrderBy(a => a))
+            {
+                if (placed.Contains(actor) || sentByScene.Contains(actor) || sentOnTheWay.Contains((actor, toMap))) continue;
+                if (start.Any(x => x.Id == actor && x.Map == toMap) || !start.Any(x => x.Id == actor)) continue;
+                if (there.FirstOrDefault(p => p.Id == actor) is { } storyPlace) place.Add((actor, toMap, storyPlace.Spot));
+                else if (hasStarts) place.Add((actor, toMap, 1));
+            }
+            placed.UnionWith(laterUsed);
+            Follow(later, depth);
+        }
     }
 
     // what Test in the game sets up for the cutscene's characters (Needs), in a line. empty if it needs nothing
@@ -1436,7 +1506,8 @@ public static class L2Cutscene
         if (need.Count > 0)
             parts.Add($"turns on story flag{(need.Count > 1 ? "s" : "")} {string.Join(" ", need.Select(f => f.ToString("X2")))} (the map makes the cutscene's characters only then)");
         if (place.Count > 0)
-            parts.Add($"sends story character{(place.Count > 1 ? "s" : "")} {string.Join(", ", place.Select(p => $"{p.Id:X2} (character start {p.Spot})"))} here (the game draws one only on the map the story sent it to)");
+            parts.Add($"sends story character{(place.Count > 1 ? "s" : "")} {string.Join(", ", place.Select(p => p.Map == map ? $"{p.Id:X2} here (character start {p.Spot})" : $"{p.Id:X2} to map {p.Map:X2} (character start {p.Spot}), where the cutscene goes on"))} " +
+                      "(the game draws one only on the map the story sent it to)");
         return parts.Count == 0 ? "" : "The test start also " + string.Join(" and ", parts) + ".";
     }
 

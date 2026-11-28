@@ -726,7 +726,8 @@ public sealed class L2MapEdit
         foreach (var (hero, joins) in changes)
         {
             steps.Add(new L2Step { Bytes = new byte[] { (byte)(joins ? 0x2B : 0x2C), (byte)hero } });
-            steps.Add(new L2Step { Bytes = new byte[] { (byte)(joins ? 0x1A : 0x1B), (byte)L2StoryParty.HeroFlag[hero] } });
+            // the game's heroes have an "in the party" story flag, the new ones (8-10) don't
+            if (hero < L2StoryParty.HeroFlag.Length) steps.Add(new L2Step { Bytes = new byte[] { (byte)(joins ? 0x1A : 0x1B), (byte)L2StoryParty.HeroFlag[hero] } });
         }
         foreach (int f in (flags ?? Array.Empty<int>()).Distinct().OrderBy(f => f)) steps.Add(new L2Step { Bytes = L2ExtraFlags.Step(L2ExtraFlags.Use.On, f) });
         foreach (var kv in (counters ?? new Dictionary<int, int>()).OrderBy(kv => kv.Key)) steps.Add(new L2Step { Bytes = new byte[] { 0x1D, (byte)kv.Key, (byte)kv.Value } });
@@ -752,8 +753,8 @@ public sealed class L2MapEdit
         var what = new List<string>();
         if (flags?.Count > 0) what.Add("story flag" + (flags.Count > 1 ? "s " : " ") + string.Join(" ", flags.OrderBy(f => f).Select(f => f.ToString("X2"))) + " on");
         if (counters?.Count > 0) what.Add(string.Join(", ", counters.OrderBy(kv => kv.Key).Select(kv => $"counter {kv.Key:X2} = {kv.Value}")));
-        if (place?.Count > 0) what.Add("persistent character" + (place.Count > 1 ? "s " : " ") + string.Join(" ", place.Select(p => p.Id.ToString("X2"))) + " here");
-        if (party != null && party.Count > 0) what.Add("the party " + string.Join(", ", party.Select(h => L2EventCommands.HeroNames[h])));
+        if (place?.Count > 0) what.Add("story character" + (place.Count > 1 ? "s " : " ") + string.Join(", ", place.Select(p => p.Map == map ? $"{p.Id:X2} here" : $"{p.Id:X2} on map {p.Map:X2}")));
+        if (party != null && party.Count > 0) what.Add("the party " + string.Join(", ", party.Select(L2EventCommands.HeroName)));
         return $"A new game now starts on map {map:X2} at point {point} with {string.Join(" and ", what)}." +
             (posed ? $" {L2Rom.Heroes[lead]}'s map sprite got copies of the walking frames for carrying and the tools (it had none)." : "");
     }
@@ -773,7 +774,8 @@ public sealed class L2MapEdit
         var start = L2Characters.ReadStart(rom);
         var now = start.Party.Take(Math.Clamp(start.PartySize, 1, 4)).Where(h => h > 0 && h < 7).ToList();
         foreach (int h in now.Where(h => !party.Contains(h))) changes.Add((h, false));
-        foreach (int h in party.Where(h => h > 0 && h < 7 && !now.Contains(h))) changes.Add((h, true));
+        int heroes = L2Heroes.HeroCount(rom);
+        foreach (int h in party.Where(h => h > 0 && h < heroes && !now.Contains(h))) changes.Add((h, true));
         return changes;
     }
 

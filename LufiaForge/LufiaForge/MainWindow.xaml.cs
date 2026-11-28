@@ -45,13 +45,17 @@ public partial class MainWindow : Window
         };
         KeyDown += appKeys;
 
-        // quietly check github for a newer release once the window is up
-        Loaded += async (_, _) => await UpdateService.CheckAsync(silentIfNone: true, HasUnsavedChanges, vm.SaveBeforeRestartAsync);
+        // a double clicked project file opens first, then a quiet check on github for a newer release
+        Loaded += async (_, _) =>
+        {
+            if (Program.StartProject is { } startProject) vm.OpenAtStart(startProject);
+            await UpdateService.CheckAsync(silentIfNone: true, HasUnsavedChanges, vm.SaveBeforeRestartAsync);
+        };
 
         // tabs whose edits get written without asking (saving the project, apply to rom in the top bar...)
-        if (MapEditorView.DataContext is IPendingEdits mapEdit) vm.Register(mapEdit);
+        if (GameDataView.MapEditorView.DataContext is IPendingEdits mapEdit) vm.Register(mapEdit);
         if (GameDataView.DataContext is IPendingEdits gameData) vm.Register(gameData);
-        if (TextEditorView.DataContext is IPendingEdits text) vm.Register(text);
+        if (GameDataView.TextEditorView.DataContext is IPendingEdits text) vm.Register(text);
 
         // bizhawk plays the project as it is now, a fresh copy of its rom gets written when it's launched
         if (MemoryMonitorView.DataContext is MemoryMonitorViewModel monitor)
@@ -83,8 +87,7 @@ public partial class MainWindow : Window
         // lufia 2 gets its own tab. the lufia 1 editors are hidden and never see the rom (they'd read and write
         // lufia 1 places in it). the generic tabs (memory monitor, disassembler, rom info) stay
         bool l2 = rom.IsLufia2;
-        foreach (var tab in new[] { MapTab, EventsTab, CutscenesTab, TextTab, GameDataTab })
-            tab.Visibility = l2 ? Visibility.Collapsed : Visibility.Visible;
+        GameDataTab.Visibility = l2 ? Visibility.Collapsed : Visibility.Visible;
         Lufia2Tab.Visibility = l2 ? Visibility.Visible : Visibility.Collapsed;
         if (l2)
         {
@@ -95,23 +98,23 @@ public partial class MainWindow : Window
             if (PatchManagerView.DataContext is PatchManagerViewModel patchVm2) patchVm2.SetRom(rom, vm);   // ips only
             return;
         }
-        if (Lufia2Tab.IsSelected) MapTab.IsSelected = true;
+        if (Lufia2Tab.IsSelected) GameDataTab.IsSelected = true;
 
-        if (TextEditorView.DataContext is TextEditorViewModel textVm)
+        if (GameDataView.TextEditorView.DataContext is TextEditorViewModel textVm)
             textVm.SetRom(rom, vm);
 
         // game data editors (characters, items, shops, spells, monsters, settings)
         if (GameDataView.DataContext is GameDataViewModel gameVm)
             gameVm.SetRom(rom, vm);
 
-        if (MapEditorView.DataContext is MapEditorViewModel mapVm)
+        if (GameDataView.MapEditorView.DataContext is MapEditorViewModel mapVm)
             mapVm.SetRom(rom, vm);
 
-        if (EventsView.DataContext is LufiaForge.Modules.Events.EventsViewModel eventsVm)
+        if (GameDataView.EventsView.DataContext is LufiaForge.Modules.Events.EventsViewModel eventsVm)
             eventsVm.SetRom(rom, vm);
 
         // cutscenes (the stage editor, took the tile viewer's place)
-        if (CutscenesView.DataContext is LufiaForge.Modules.Cutscenes.CutscenesViewModel cutVm)
+        if (GameDataView.CutscenesView.DataContext is LufiaForge.Modules.Cutscenes.CutscenesViewModel cutVm)
             cutVm.SetRom(rom, vm);
 
         // the patch manager needs the MainViewModel too, for NotifyRomModified

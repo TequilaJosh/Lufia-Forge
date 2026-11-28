@@ -609,6 +609,18 @@
                                     </TextBlock.Style>
                                 </TextBlock>
 
+                                <TextBlock Text="Night look" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
+                                <ComboBox Style="{StaticResource GdCombo}" Width="Auto" HorizontalAlignment="Stretch" ItemsSource="{Binding NightChoices}" SelectedIndex="{Binding NightChoice}"
+                                          ToolTip="Darkens the whole map in the game: its layers and the sprites, the text boxes stay bright. Written at once; Edit, Undo takes it back."/>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <ComboBox Style="{StaticResource GdCombo}" Width="190" ItemsSource="{Binding NightWhenChoices}" SelectedIndex="{Binding NightWhen}"
+                                              ToolTip="Always, or only while a story flag is on (or off): a cutscene can turn the flag on for a night scene"/>
+                                    <TextBlock Text=" flag " Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center"/>
+                                    <TextBox Style="{StaticResource GdNumber}" Width="40" Text="{Binding NightFlag, UpdateSourceTrigger=LostFocus}"
+                                             ToolTip="The story flag (00-FF, hex)"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding NightNote}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+
                                 <TextBlock Text="Size" Style="{StaticResource GdSection}" Margin="0,10,0,0"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBox Style="{StaticResource GdNumber}" Width="44" Text="{Binding MapWidth}"/>

@@ -23,7 +23,85 @@ public static class L2Characters
     public static int MaxLevelOf(RomBuffer rom) => L2Limits.IsApplied(rom) ? L2Limits.MaxLevel : MaxLevel;
     public const int NewGame = 0x2B2A1, CaveReset = 0x2B395;
     public static readonly string[] Stats = { "HP", "MP", "STR", "AGL", "INT", "GUT", "MGR" };
-    public static readonly string[] Names = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    // the game's own names
+    public static readonly string[] Stock = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    // what the US game's new-game records hold (Artea's says "Arty"), shown as the usual names
+    private static readonly string[] StockRecords = { "Maxim", "Selan", "Guy", "Arty", "Tia", "Dekar", "Lexis" };
+
+    // the open rom (the main window sets it), the app's hero names follow its new-game records
+    public static RomBuffer? NamesRom { get; set; }
+    private static string[] _names = Stock;
+    private static RomBuffer? _namesFrom;
+    private static int _namesVersion = -1;
+
+    // the heroes' names everywhere in the app: a renamed hero shows the new name, the game's own names when no lufia 2
+    // rom is open. read again whenever the rom changed
+    public static string[] Names
+    {
+        get
+        {
+            var rom = NamesRom;
+            if (rom == null || !rom.IsLufia2) return Stock;
+            if (!ReferenceEquals(rom, _namesFrom) || rom.Version != _namesVersion)
+            {
+                _names = NamesOf(rom);
+                _namesFrom = rom; _namesVersion = rom.Version;
+            }
+            return _names;
+        }
+    }
+
+    // the game's 7 heroes and the new ones (8-10, L2Heroes) of the open rom: the hero choices of event steps and the
+    // names of actor ids 7-9
+    private static string[] _all = Stock;
+    private static RomBuffer? _allFrom;
+    private static int _allVersion = -1;
+    public static string[] AllNames
+    {
+        get
+        {
+            var rom = NamesRom;
+            if (rom == null || !rom.IsLufia2) return Names;
+            if (!ReferenceEquals(rom, _allFrom) || rom.Version != _allVersion)
+            {
+                string[] added;
+                try { added = L2Heroes.NewNames(rom).Select((n, e) => n.Length > 0 ? n : $"hero {L2Heroes.First + e + 1}").ToArray(); }
+                catch (Exception) { added = Array.Empty<string>(); }
+                _all = Names.Concat(added).ToArray();
+                _allFrom = rom; _allVersion = rom.Version;
+            }
+            return _all;
+        }
+    }
+
+    // the names in rom's new-game records (a record that can't be read, or holds the game's own name, gives the usual one)
+    public static string[] NamesOf(RomBuffer rom)
+    {
+        try
+        {
+            var heroes = ReadStart(rom).Heroes;
+            return Stock.Select((stock, h) =>
+            {
+                string name = h < heroes.Count ? heroes[h].Name.Trim() : "";
+                bool readable = name.Length > 0 && name.All(c => c >= 0x20 && c < 0x7F);
+                return !readable || name == StockRecords[h] ? stock : name;
+            }).ToArray();
+        }
+        catch (Exception) { return Stock; }
+    }
+
+    // a hero's name now for one of the game's own names ("Selan" -> what Selan is called now), anything else as it is
+    public static string Now(string name) => Array.IndexOf(Stock, name) is int h and >= 0 ? Names[h] : name;
+
+    // letters a hero's name can have (the record holds 6 plain letters, the game's font shows these)
+    public static string? NameProblem(string name)
+    {
+        if (name.Trim().Length == 0) return "A hero needs a name.";
+        if (name.Length > 6) return "A name has at most 6 letters.";
+        if (name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '.' or '\'')))
+            return "Use letters, digits, spaces, - . and ' (the game's font has no others here).";
+        return null;
+    }
     public static readonly string[] EquipSlots = { "Weapon", "Armor", "Shield", "Helmet", "Ring", "Jewel", "Field tool" };
     public static readonly string[] CaveBonuses = { "HP", "MP", "ATP (sets)", "DFP (sets)", "STR", "AGL", "INT", "GUT", "MGR" };
 

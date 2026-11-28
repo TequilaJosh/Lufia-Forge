@@ -105,7 +105,7 @@ public partial class L2NewEventWindow : Window
         NewCharPanel.IsEnabled = NewCharRadio.IsChecked == true;
         AfterCombo.IsEnabled = AfterRadio.IsChecked == true;
         SpeakerText.Text = TalkRadio.IsChecked == true || NewCharRadio.IsChecked == true ? "Said by the character talked to."
-            : AreaRadio.IsChecked == true ? "Said by Maxim." : "Said by Maxim, after the other event's steps.";
+            : AreaRadio.IsChecked == true ? $"Said by {L2EventCommands.HeroNames[0]}." : $"Said by {L2EventCommands.HeroNames[0]}, after the other event's steps.";
         OnceCheck.Visibility = AfterRadio.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         MapHint.Text = AreaRadio.IsChecked == true ? "Drag a rectangle over the tiles that start the event (the leader steps onto one of them)."
             : NewCharRadio.IsChecked == true ? "Click the tile where the new character stands." : "Yellow: the map's characters (start numbers). Pink: the areas that already start events.";

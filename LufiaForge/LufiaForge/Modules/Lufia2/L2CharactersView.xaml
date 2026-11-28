@@ -82,6 +82,68 @@
                     </Border>
                 </WrapPanel>
 
+                <!-- a new hero (8-10): its looks and the hero whose animations it uses -->
+                <Border Style="{StaticResource GdCard}" HorizontalAlignment="Left" Visibility="{Binding IsNewHero, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel MaxWidth="760">
+                        <TextBlock Text="NEW HERO: LOOKS AND MOVES" Style="{StaticResource GdSection}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Text="Battle and menu sprites" Style="{StaticResource GdFieldLabel}"/>
+                            <ComboBox Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding LookOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding LookFrom}"/>
+                            <TextBlock Grid.Row="1" Text="Map sprite (number, Graphics > Map sprites)" Style="{StaticResource GdFieldLabel}"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource GdNumber}" HorizontalAlignment="Left" Text="{Binding MapSprite, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock Grid.Row="2" Text="Sprite colours" Style="{StaticResource GdFieldLabel}"/>
+                            <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding PaletteOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Palette}"/>
+                            <TextBlock Grid.Row="3" Text="Swings, casts and EXP curve like" Style="{StaticResource GdFieldLabel}"/>
+                            <ComboBox Grid.Row="3" Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding StyleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Style}"/>
+                        </Grid>
+                        <TextBlock Text="{Binding LooksHint}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock Text="{Binding HeroNote}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- adding heroes 8-10 -->
+                <Border Style="{StaticResource GdCard}" HorizontalAlignment="Left">
+                    <StackPanel MaxWidth="760">
+                        <TextBlock Text="ADD A HERO (UP TO 10)" Style="{StaticResource GdSection}"/>
+                        <TextBlock Text="{Binding AddHint}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                            <TextBlock Text="Name" Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center"/>
+                            <TextBox Style="{StaticResource GdText}" Width="90" MaxLength="6" Margin="6,0,10,0" Text="{Binding AddName, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Text="Start as a copy of" Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center"/>
+                            <ComboBox Style="{StaticResource GdCombo}" Width="130" Margin="6,0,10,0" ItemsSource="{Binding GameHeroes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding AddFrom}"/>
+                            <Button Content="Add the hero" Style="{StaticResource LufiaButton}" Padding="10,2" Command="{Binding AddHeroCommand}" IsEnabled="{Binding CanAdd}"/>
+                            <Button Content="Take the last new hero out..." Style="{StaticResource LufiaButton}" Padding="10,2" Margin="10,0,0,0" Command="{Binding RemoveLastHeroCommand}" IsEnabled="{Binding CanRemove}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding AddNote}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- turning this slot into a new hero -->
+                <Border Style="{StaticResource GdCard}" HorizontalAlignment="Left" Visibility="{Binding IsGameHero, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel MaxWidth="760">
+                        <TextBlock Text="MAKE A NEW HERO IN THIS PLACE" Style="{StaticResource GdSection}"/>
+                        <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Text="Turn this hero into someone else for the whole game: give it a name above (menus, battles and every list in Lufia Forge use it; you're asked about the dialogue), then take over how another hero fights, if you like. To have more heroes instead, use Add a hero below."/>
+                        <WrapPanel>
+                            <TextBlock Text="Take from" Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center"/>
+                            <ComboBox Style="{StaticResource GdCombo}" Width="130" Margin="6,0,10,0" ItemsSource="{Binding OtherHeroes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding CopyFrom}"/>
+                            <CheckBox Style="{StaticResource GdCheck}" Content="Stats" IsChecked="{Binding CopyStats}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox Style="{StaticResource GdCheck}" Content="Growth and EXP" IsChecked="{Binding CopyGrowth}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox Style="{StaticResource GdCheck}" Content="What they can equip" IsChecked="{Binding CopyEquip}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox Style="{StaticResource GdCheck}" Content="What magic they can learn" IsChecked="{Binding CopyMagic}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <CheckBox Style="{StaticResource GdCheck}" Content="Level, gear and magic at the start" IsChecked="{Binding CopyStart}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Button Content="Take over" Style="{StaticResource LufiaButton}" Padding="10,2" Command="{Binding CopyHeroCommand}"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button Content="Change the name in the dialogue..." Style="{StaticResource LufiaButton}" Padding="10,2" Command="{Binding RenameInDialogueCommand}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding HeroNote}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock Text="{Binding LooksHint}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <l2:L2ElementCard x:Name="Elements" Style="{StaticResource GdCard}" HorizontalAlignment="Left"/>
 
                 <!-- magic -->
@@ -136,17 +198,19 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" IsEnabled="{Binding IsGameHero}">
                                     <TextBlock Text="EXP curve start (20 in the game)" Style="{StaticResource GdFieldLabel}" Width="200"/>
                                     <TextBox Style="{StaticResource GdNumber}" Text="{Binding ExpBase, UpdateSourceTrigger=LostFocus}"/>
                                 </StackPanel>
+                                <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding IsNewHero, Converter={StaticResource BoolToVisibilityConverter}}"
+                                           Text="A new hero's EXP curve (its EXP column too) is the one of the hero its swings and casts are like."/>
                             </StackPanel>
                         </WrapPanel>
                     </StackPanel>
                 </Border>
 
                 <WrapPanel>
-                    <Border Style="{StaticResource GdCard}">
+                    <Border Style="{StaticResource GdCard}" Visibility="{Binding IsGameHero, Converter={StaticResource BoolToVisibilityConverter}}">
                         <StackPanel>
                             <TextBlock Text="ANCIENT CAVE BONUSES" Style="{StaticResource GdSection}"/>
                             <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" MaxWidth="260" Margin="0,0,0,6"

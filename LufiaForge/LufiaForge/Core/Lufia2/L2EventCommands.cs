@@ -136,13 +136,15 @@ public static class L2EventCommands
     public static string DefaultWho(int id) => id switch
     {
         < 7 => HeroNames[id],
+        < 10 when id < L2Characters.AllNames.Length => L2Characters.AllNames[id],
         0xFF => "everyone",
         >= 0x50 and < 0x80 => $"character {id - 0x4F}",
         >= 0x10 and < 0x50 => $"story character {id:X2}",
         _ => $"actor {id:X2}",
     };
 
-    public static readonly string[] HeroNames = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    // follows the open rom (a renamed hero shows the new name)
+    public static string[] HeroNames => L2Characters.Names;
     public static readonly string[] CapsuleNames = { "Jelze", "Flash", "Gusto", "Zeppy", "Darbi", "Sully", "Blaze" };
     // who speaks for 61-67 (the code maps them to actors 0, 1, 2, 3, 5, 4, 6)
     public static readonly int[] SpeakerOf61 = { 0, 1, 2, 3, 5, 4, 6 };
@@ -365,16 +367,16 @@ public static class L2EventCommands
         One(0x22, "Give gold", Party, (b, _) => $"Give {W(b, 1)} gold", new byte[] { 0x22, 0x64, 0x00 }, "", ps: Wd("gold", L2Kind.Word, 1));
         One(0x26, "Take gold", Party, (b, _) => $"Take {W(b, 1)} gold", new byte[] { 0x26, 0x64, 0x00 }, "Nothing is taken when the party has less.", ps: Wd("gold", L2Kind.Word, 1));
         One(0x23, "A hero learns a spell", Party, (b, w) => $"{HeroName(b[1])} learns {w.Spell(b[2])}", new byte[] { 0x23, 0x00, 0x00 },
-            "Only when the spell can be learned by that hero; no message.", ps: new[] { P("hero", L2Kind.Hero, 1, 6), P("spell", L2Kind.Spell, 2) });
+            "Only when the spell can be learned by that hero; no message.", ps: new[] { P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1), P("spell", L2Kind.Spell, 2) });
         One(0x2B, "A hero joins the party", Party, (b, _) => $"{HeroName(b[1])} joins the party", new byte[] { 0x2B, 0x01 },
-            "Follow it with \"Line up the party\" so the sprite shows.", ps: P("hero", L2Kind.Hero, 1, 6));
-        One(0x2C, "A hero leaves the party", Party, (b, _) => $"{HeroName(b[1])} leaves the party", new byte[] { 0x2C, 0x01 }, "The last member never leaves.", ps: P("hero", L2Kind.Hero, 1, 6));
+            "Follow it with \"Line up the party\" so the sprite shows.", ps: P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1));
+        One(0x2C, "A hero leaves the party", Party, (b, _) => $"{HeroName(b[1])} leaves the party", new byte[] { 0x2C, 0x01 }, "The last member never leaves.", ps: P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1));
         One(0x28, "Fully restore the party", Party, (_, _) => "Fully restore the party (HP, MP, revives)", new byte[] { 0x28 }, "No fade and no music, unlike the inn.");
         One(0x29, "Raise a hero's stat", Party, (b, _) => $"{HeroName(b[1])}: {Opt(Stats, b[2])} + {b[3]}/256 of its base", new byte[] { 0x29, 0x00, 0x00, 0x10 },
-            "A permanent bonus of base x amount / 256.", ps: new[] { P("hero", L2Kind.Hero, 1, 6), Pk("stat", 2, Stats), P("amount", L2Kind.Number, 3) });
-        One(0xB9, "Fill a hero's IP gauge", Party, (b, _) => $"Fill {HeroName(b[1])}'s IP gauge", new byte[] { 0xB9, 0x00 }, "", ps: P("hero", L2Kind.Hero, 1, 6));
+            "A permanent bonus of base x amount / 256.", ps: new[] { P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1), Pk("stat", 2, Stats), P("amount", L2Kind.Number, 3) });
+        One(0xB9, "Fill a hero's IP gauge", Party, (b, _) => $"Fill {HeroName(b[1])}'s IP gauge", new byte[] { 0xB9, 0x00 }, "", ps: P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1));
         One(0xBA, "Take off a hero's equipment", Party, (b, _) => $"Take off all of {HeroName(b[1])}'s equipment", new byte[] { 0xBA, 0x00 },
-            "Used when a hero leaves for good; the items can be bought back in a shop.", 'D', ps: P("hero", L2Kind.Hero, 1, 6));
+            "Used when a hero leaves for good; the items can be bought back in a shop.", 'D', ps: P("hero", L2Kind.Hero, 1, L2Heroes.Total - 1));
         One(0x81, "A capsule monster joins", Party, (b, w) => $"{w.Capsule(b[1])} joins", new byte[] { 0x81, 0x00 },
             "Shows the capsule monster screen, then the event goes on with the next step (the game always ends it right after).", 'G', ps: P("capsule monster", L2Kind.Capsule, 1, 6));
         One(0x3C, "The party gathers on the leader", Party, (_, _) => "The party walks together onto the leader", new byte[] { 0x3C },
@@ -736,6 +738,6 @@ public static class L2EventCommands
         0xE0 => "white", 0x20 => "red", 0x40 => "green", 0x80 => "blue", 0x60 => "yellow", 0xA0 => "magenta", 0xC0 => "cyan", _ => "no colour",
     };
 
-    public static string HeroName(int h) => h < HeroNames.Length ? HeroNames[h] : $"hero {h}";
+    public static string HeroName(int h) => h < L2Characters.AllNames.Length ? L2Characters.AllNames[h] : $"hero {h}";
     public static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 }

@@ -428,3 +428,17 @@ European block set 17 and their own E7-EB, so they are left alone.
 
 Checked: after the fix CF and F1 draw exactly as in the European game and E7-EB exactly as before (every pixel); a new
 game started on CF shows the shrine in the game (BizHawk), where the US ROM shows scattered pieces.
+
+## 2c. Night look (`L2Night`, 2026-11-26)
+
+Every map file starts with 6 bytes; bytes 1-5 are the colour maths the map gets (`$80:F2F3` copies them from
+`$7F:0001-0005` into TM, TS, CGWSEL, CGADSUB, COLDATA; TM 0 = none). The undersea maps use it (`0F 12 02 41 00`).
+Map settings, Night look darkens a map with the same registers: subtract a fixed colour from BG1, BG2, the sprites
+and the backdrop (BG3, the text boxes, left out), halved for night (CGADSUB `B3` / `F3`, COLDATA `E0+n` or `60+n`).
+
+A map gets it always, or while a story flag (00-FF) is on, or while it's off. The two calls of `$80:F2F3` with M 8 /
+X 16 get a JSL to our routine (`LF2NT` block): `$80:EFAF` (map graphics loading, every map load) and `$80:AF6B`
+(event command 97, End colour). It looks the map (`$05AC`) up in its table (8 bytes an entry: map, flag, when, the
+five registers; FF ends) and writes the five bytes over `$7F:0001-0005` before going on into `$80:F2F3`. So a
+cutscene turns the flag on (or off) and gives a 97 to switch at once, and flashes (95, ended by 97) don't wash the
+night out. Battles (`$85:8498`, X 8) are left alone. The editor draws maps in daylight.

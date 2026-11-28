@@ -107,15 +107,21 @@ public partial class GameSettingsViewModel : GameDataEditorBase
     {
         if (Ctx == null) return;
         bool installed = LufiaForge.Core.Maps.L1MapScreens.IsInstalled(Ctx.Rom);
+        // the corner map shares its two hook points with lufia forge's other patches (HookHub); only another hack's own
+        // code there keeps it out, and then the full map on Select still goes in
+        string blocked = string.Join(" and ", new[] { LufiaForge.Core.HookHub.SpritesBuilt, LufiaForge.Core.HookHub.VBlank }
+            .Where(p => !LufiaForge.Core.HookHub.CanAttach(Ctx.Rom, p)).Select(p => p.Name));
+        bool corner = installed ? LufiaForge.Core.Maps.L1MapScreens.HasCornerMap(Ctx.Rom) : blocked.Length == 0;
+        string fullOnly = corner ? "" : $" Only the full map: another hack's code (not Lufia Forge's) is at {(blocked.Length > 0 ? blocked : "the places the corner map hooks into")}, where the corner map would go, so it stays out. Select still opens the full map.";
         MiniMapText = !CanMiniMap
-            ? "Another patch changed the field code these maps hook into, so they can't be added here."
+            ? "The field's menu check ($01:823E), which the full map hooks into, isn't the game's (another hack changed it), so these maps can't be added here."
             : MiniMap && MenuButton == SelectButton
                 ? "The menu opens with Select (Menu button above), and so would the full map: pick another menu button first."
                 : MiniMap
                     ? (installed
                         ? $"On the world map: Start shows or hides the mini map, Select opens the full map ({LufiaForge.Core.Maps.L1MapScreens.ReadPlaces(Ctx.Rom).Count(p => p.Town)} towns named). Lufia Forge draws both again from the world map when you save or play, so map edits show up by themselves."
                         : "Apply to add them: a mini map in a corner of the world map (Start shows or hides it) and the full map on Select.")
-                      + (MenuButton == StartButton ? " The menu opens with Start, so Start doesn't hide the mini map." : "")
+                      + (MenuButton == StartButton ? " The menu opens with Start, so Start doesn't hide the mini map." : "") + fullOnly
                     : "Adds a mini map of the whole world in a corner of the world map and a full-screen map on Select, with the party's place and the towns' names.";
     }
 
@@ -307,7 +313,7 @@ public partial class GameSettingsViewModel : GameDataEditorBase
             // after the menu button: the mini map's hook keeps whatever button that set
             if (miniWanted && !miniApplied) LufiaForge.Core.Maps.L1MapScreens.Install(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner);
             if (!miniWanted && miniApplied) LufiaForge.Core.Maps.L1MapScreens.Remove(rom);
-            if (miniWanted && miniApplied) LufiaForge.Core.Maps.L1MapScreens.SetCorner(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner);
+            if (miniWanted && miniApplied) { LufiaForge.Core.Maps.L1MapScreens.AttachCorner(rom); LufiaForge.Core.Maps.L1MapScreens.SetCorner(rom, (LufiaForge.Core.Maps.L1MapScreens.Corner)MiniCorner); }
             rom.WriteByte(GameDataOffsets.WalkSpeed, (byte)(FastWalk ? 0x20 : 0x10));
             rom.WriteBytes(GameDataOffsets.WalkSpeedPatch,
                 FastWalk ? GameDataOffsets.WalkPatchFast : GameDataOffsets.WalkPatchNormal);

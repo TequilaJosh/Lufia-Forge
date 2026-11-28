@@ -14,7 +14,7 @@ public static class L2Events
     // file offset of map map's header record: event block u24, start-up script u24, name u16
     public static int HeaderAt(RomBuffer rom, int map) => L2NewMaps.Entry(rom, L2MapTable.Header, map);
 
-    public static readonly string[] Speakers = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    public static string[] Speakers => L2Characters.Names;
 
     // a piece of text in a map's events
     public sealed record Line(int Map, int Offset, int Length, string Speaker, string Text);
@@ -118,7 +118,7 @@ public static class L2Events
         int best = 0;
         foreach (var raw in text.Replace("\r", "").Split('\n'))
         {
-            string shown = System.Text.RegularExpressions.Regex.Replace(raw, @"\[(NAME|Name)\]", "Maxim");
+            string shown = System.Text.RegularExpressions.Regex.Replace(raw, @"\[(NAME|Name)\]", L2Characters.Names[0]);
             shown = System.Text.RegularExpressions.Regex.Replace(shown, @"\[(GLYPH|Glyph) [0-9A-Fa-f]{2}\]", "#");
             shown = System.Text.RegularExpressions.Regex.Replace(shown, @"\[[^\]]*\]", "");
             best = Math.Max(best, shown.Length);
@@ -129,7 +129,7 @@ public static class L2Events
     // the width of one line as the box shows it (see LongestLine)
     private static int Width(string line)
     {
-        string shown = System.Text.RegularExpressions.Regex.Replace(line, @"\[(NAME|Name)\]", "Maxim");
+        string shown = System.Text.RegularExpressions.Regex.Replace(line, @"\[(NAME|Name)\]", L2Characters.Names[0]);
         shown = System.Text.RegularExpressions.Regex.Replace(shown, @"\[(GLYPH|Glyph) [0-9A-Fa-f]{2}\]", "#");
         return System.Text.RegularExpressions.Regex.Replace(shown, @"\[[^\]]*\]", "").Length;
     }

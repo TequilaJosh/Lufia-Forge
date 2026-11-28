@@ -32,7 +32,7 @@ public static class L2SpellAnims
     // +$25 = the attacker's party slot, $153D + slot = its character: Maxim 0, Selan 1, Guy 2, Artea 3, Tia 4, Dekar 5,
     // Lexis 6. a monster or capsule monster there stops the game at a BRK)
     public const int CharacterTable = 7;
-    public static readonly string[] Characters = { "Maxim", "Selan", "Guy", "Artea", "Tia", "Dekar", "Lexis" };
+    public static string[] Characters => L2Characters.Names;
 
     public static int ArgCount(int op) => Lengths[op] == '-' ? -1 : Convert.ToInt32(Lengths[op].ToString(), 16);
     // opcodes whose first word is the address of another script (goto, call, if, start a track or object). 0F's

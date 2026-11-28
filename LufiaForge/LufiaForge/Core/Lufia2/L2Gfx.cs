@@ -137,6 +137,18 @@ public static class L2Gfx
                 Note = $"4bpp tiles at {sheetAt:X6} (${L2Rom.FileToSnes(sheetAt):X6}), 0x{HeroSizes[hero]:X} bytes, 8 tiles across as the game copies them. Which colours the game uses isn't traced yet: pick a set below.",
             });
         }
+        // new heroes (L2Heroes) with a sheet of their own
+        for (int e = 0; e < L2Heroes.Count(rom); e++)
+        {
+            if (L2Heroes.SharesSheet(rom, e) >= 0) continue;
+            int sheetAt = L2Rom.SnesToFile(L2Heroes.Read(rom, e).Sheet);
+            list.Add(new Asset
+            {
+                Group = "Hero battle sprites", Name = L2Characters.AllNames.ElementAtOrDefault(L2Characters.Count + e) ?? $"hero {L2Characters.Count + e + 1}",
+                Kind = Kind.RomSheet, Id = sheetAt, Size = L2Heroes.SheetSize, Columns = 8, Bpp = 4, Palettes = spritePals, DefaultPalette = 1,
+                Note = $"A new hero's own sheet: 4bpp tiles at {sheetAt:X6} (${L2Rom.FileToSnes(sheetAt):X6}), 0x{L2Heroes.SheetSize:X} bytes, laid out like the game's heroes'.",
+            });
+        }
         var titleObj = Rows("Title sprite colours", TitlePalette + 0x100, 8, 0x20);
         list.Add(new Asset { Group = "Title screen", Name = "Sea and island (BG1)", Kind = Kind.Title, TileFile = 0x283, MapFile = 0x286, OtherMap = 0x287, Bpp = 4,
             Note = "Map 286 on tiles 283 (shared with BG2), colours at $A6:B000." });

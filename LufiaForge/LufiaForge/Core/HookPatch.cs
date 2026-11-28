@@ -17,6 +17,9 @@ public sealed class HookPatch
     public sealed record Block(byte[] Bytes, int[] Relocs)
     {
         public Block(string bytes, params int[] relocs) : this(Hex(bytes), relocs) { }
+        // how many of the bytes are code to check when finding the patch (the rest is data the editor changes), -1 all
+        public int CheckLength { get; init; } = -1;
+        public int Checked => CheckLength >= 0 ? Math.Min(CheckLength, Bytes.Length) : Bytes.Length;
     }
 
     public IReadOnlyList<Site> Sites { get; }
@@ -53,7 +56,7 @@ public sealed class HookPatch
             }
         }
         if (blockOffset < 0 || blockOffset + Code.Bytes.Length > rom.Length) return -1;
-        var codeBytes = rom.ReadBytes(blockOffset, Code.Bytes.Length);
+        var codeBytes = rom.ReadBytes(blockOffset, Code.Checked);
         for (int k = 0; k < codeBytes.Length; k++)
             if (!InReloc(Code.Relocs, k) && codeBytes[k] != Code.Bytes[k]) return -1;
         return blockOffset;
@@ -78,6 +81,26 @@ public sealed class HookPatch
     }
 
     // puts the game's bytes back at every place (freeing the block is up to the caller)
+    // the block's code alone, at file offset blockFile (snes address blockSnes), for patches that hook some places
+    // themselves (HookHub)
+    public void WriteCode(RomBuffer rom, int blockFile, int blockSnes) => rom.WriteBytes(blockFile, Fill(Code.Bytes, Code.Relocs, blockSnes));
+
+    // one place's change, pointing at the block
+    public void WriteSite(RomBuffer rom, Site site, int blockSnes) => rom.WriteBytes(site.At, Fill(site.Patched, site.Relocs, blockSnes));
+
+    // the block's code is at file offset blockFile (the addresses in it not compared)
+    public bool CodeMatches(RomBuffer rom, int blockFile)
+    {
+        if (blockFile < 0 || blockFile + Code.Bytes.Length > rom.Length) return false;
+        var codeBytes = rom.ReadBytes(blockFile, Code.Checked);
+        for (int k = 0; k < codeBytes.Length; k++)
+            if (!InReloc(Code.Relocs, k) && codeBytes[k] != Code.Bytes[k]) return false;
+        return true;
+    }
+
+    // where a place's first pointer goes in the block (its offset)
+    public static int OffsetOf(Site site) => site.Relocs.Length == 0 ? 0 : U24(site.Patched, site.Relocs[0]);
+
     public void Restore(RomBuffer rom)
     {
         foreach (var site in Sites) rom.WriteBytes(site.At, site.Original);

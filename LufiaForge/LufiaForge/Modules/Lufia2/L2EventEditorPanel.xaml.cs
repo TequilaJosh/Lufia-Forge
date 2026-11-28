@@ -235,7 +235,7 @@ public partial class L2EventEditorPanel : UserControl
         }
         bool isTalkEvent = _editor.Event?.Entry?.Head == L2EventBlocks.TalkList;
         if (isTalkEvent) AddText("Dialogue: the person talked to says", new byte[] { 0x08 });
-        AddText("Dialogue: Maxim says", new byte[] { 0x61 });
+        AddText($"Dialogue: {L2EventCommands.HeroNames[0]} says", new byte[] { 0x61 });
         AddText("Dialogue: a character of the map says", new byte[] { 0x13, (byte)(_editor.Characters.Keys.FirstOrDefault(k => k >= 0x50, 0x50)) });
         AddText("Dialogue: narration", new byte[] { 0x9E, 0x05 });
         var question = new MenuItem { Header = "Dialogue: a question (yes / no)" };

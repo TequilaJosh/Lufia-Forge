@@ -1,12 +1,47 @@
 <UserControl x:Class="LufiaForge.Modules.GameData.GameDataView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:v="clr-namespace:LufiaForge.Modules.GameData.Views">
+             xmlns:v="clr-namespace:LufiaForge.Modules.GameData.Views"
+             xmlns:te="clr-namespace:LufiaForge.Modules.TextEditor"
+             xmlns:cs="clr-namespace:LufiaForge.Modules.Cutscenes"
+             xmlns:me="clr-namespace:LufiaForge.Modules.MapEditor"
+             xmlns:ev="clr-namespace:LufiaForge.Modules.Events">
 
+    <!-- all of lufia 1 down the left side, the way lufia 2 has it: the world editors (once top tabs of their own) first,
+         then the game data pages. the world editors keep their own view models; MainWindow reaches them by name -->
     <Grid Background="{StaticResource MidPurpleBrush}">
 
         <TabControl x:Name="Pages" Style="{StaticResource LufiaSideTabControl}" SelectedIndex="1"
                     Visibility="{Binding IsRomLoaded, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TabItem Header="World" Style="{StaticResource LufiaSideGroup}"/>
+            <TabItem Header="Map Editor" Style="{StaticResource LufiaSideTab}">
+                <me:MapEditorView x:Name="MapEditorView" x:FieldModifier="public">
+                    <me:MapEditorView.DataContext>
+                        <me:MapEditorViewModel/>
+                    </me:MapEditorView.DataContext>
+                </me:MapEditorView>
+            </TabItem>
+            <TabItem Header="Events" Style="{StaticResource LufiaSideTab}">
+                <ev:EventsView x:Name="EventsView" x:FieldModifier="public">
+                    <ev:EventsView.DataContext>
+                        <ev:EventsViewModel/>
+                    </ev:EventsView.DataContext>
+                </ev:EventsView>
+            </TabItem>
+            <TabItem Header="Cutscenes" Style="{StaticResource LufiaSideTab}">
+                <cs:CutscenesView x:Name="CutscenesView" x:FieldModifier="public">
+                    <cs:CutscenesView.DataContext>
+                        <cs:CutscenesViewModel/>
+                    </cs:CutscenesView.DataContext>
+                </cs:CutscenesView>
+            </TabItem>
+            <TabItem Header="Text" Style="{StaticResource LufiaSideTab}">
+                <te:TextEditorView x:Name="TextEditorView" x:FieldModifier="public">
+                    <te:TextEditorView.DataContext>
+                        <te:TextEditorViewModel/>
+                    </te:TextEditorView.DataContext>
+                </te:TextEditorView>
+            </TabItem>
             <TabItem Header="Party" Style="{StaticResource LufiaSideGroup}"/>
             <TabItem Header="Characters" Style="{StaticResource LufiaSideTab}">
                 <v:CharacterEditorView DataContext="{Binding Characters}"/>
@@ -61,16 +96,16 @@
                 <v:GraphicsEditorView DataContext="{Binding Graphics}"/>
             </TabItem>
             <TabItem Header="Game" Style="{StaticResource LufiaSideGroup}"/>
-            <TabItem Header="Game Settings" Style="{StaticResource LufiaSideTab}">
+            <TabItem Header="Settings &amp; patches" Style="{StaticResource LufiaSideTab}">
                 <v:GameSettingsView DataContext="{Binding Settings}"/>
             </TabItem>
         </TabControl>
 
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding IsRomLoaded, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-            <TextBlock Text="Game Data Editor" Style="{StaticResource LufiaLabelGold}" FontSize="16"
+            <TextBlock Text="Lufia" Style="{StaticResource LufiaLabelGold}" FontSize="16"
                        HorizontalAlignment="Center" Margin="0,0,0,8"/>
-            <TextBlock Text="Open a Lufia 1 (US) ROM to edit characters, magic, items, shops, spells and monsters."
+            <TextBlock Text="Open a Lufia 1 (US) ROM to edit its maps, events, cutscenes, text, characters, items, monsters and settings."
                        Style="{StaticResource LufiaLabel}" HorizontalAlignment="Center"/>
         </StackPanel>
     </Grid>

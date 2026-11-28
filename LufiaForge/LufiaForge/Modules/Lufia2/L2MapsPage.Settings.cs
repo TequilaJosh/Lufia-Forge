@@ -29,10 +29,66 @@ public partial class L2MapsPage
             LoadColourCycles();
             MapWidth = _edit?.Width ?? 0; MapHeight = _edit?.Height ?? 0;
             OnPropertyChanged(nameof(GroundParallax));
+            LoadNight();
             UpdateTestStartNote();
             UpdateNewMapNote();
         }
         finally { _loadingSettings = false; }
+    }
+
+    // the night look (L2Night): the whole map darker in the game, always or while a story flag is on / off. written at
+    // once, Edit, Undo takes it back. the editor draws the map in daylight either way
+    public string[] NightChoices { get; } = new[] { "Off (daylight)" }.Concat(L2Night.StrengthNames).ToArray();
+    public string[] NightWhenChoices { get; } = L2Night.WhenNames;
+    [ObservableProperty] private int _nightChoice;
+    [ObservableProperty] private int _nightWhen;
+    [ObservableProperty] private string _nightFlag = "00";
+    [ObservableProperty] private string _nightNote = "";
+    partial void OnNightChoiceChanged(int value) => WriteNight();
+    partial void OnNightWhenChanged(int value) => WriteNight();
+    partial void OnNightFlagChanged(string value) => WriteNight();
+
+    private void LoadNight()
+    {
+        bool was = _loadingSettings;
+        _loadingSettings = true;
+        try
+        {
+            var entry = _rom != null && _edit != null && !_edit.IsWorld ? L2Night.Of(_rom, _edit.MapId) : null;
+            NightChoice = entry == null ? 0 : (int)entry.Strength + 1;
+            NightWhen = entry == null ? 0 : (int)entry.When;
+            NightFlag = (entry?.Flag ?? 0).ToString("X2");
+        }
+        finally { _loadingSettings = was; }
+        UpdateNightNote();
+    }
+
+    private void UpdateNightNote()
+    {
+        if (_rom == null || _edit == null) { NightNote = ""; return; }
+        if (_edit.IsWorld) { NightNote = "The world map has no night look."; return; }
+        if (!L2Night.CanInstall(_rom)) { NightNote = "Another hack changed the game's colour code ($80:EFAF, $80:AF6B), so maps can't get a night look here."; return; }
+        NightNote = NightChoice == 0
+            ? "Darkens the whole map in the game (sprites too, text boxes stay bright), always or while a story flag is on or off."
+            : (NightWhen == 0 ? "This map is always dark in the game." : $"This map is dark in the game while story flag {NightFlag} is {(NightWhen == 1 ? "on" : "off")}.") +
+              " It takes when the map loads; in a cutscene, set the flag and add the command \"End colour\" (97) to switch at once. The editor draws it in daylight.";
+    }
+
+    private void WriteNight()
+    {
+        if (_loadingSettings || _rom == null || _edit == null || _main == null || _edit.IsWorld) { UpdateNightNote(); return; }
+        int flag;
+        try { flag = Convert.ToInt32(NightFlag.Trim(), 16); } catch (Exception) { Status = "Type the story flag as two hex digits (00-FF)."; return; }
+        if (flag is < 0 or > 0xFF) { Status = "The night look follows story flags 00-FF."; return; }
+        int map = _edit.MapId;
+        var entry = NightChoice == 0 ? null : new L2Night.Entry(map, (L2Night.When)NightWhen, flag, (L2Night.Strength)(NightChoice - 1));
+        if (L2Night.Of(_rom, map) == entry) { UpdateNightNote(); return; }
+        try { L2Rom.AllOrNothing(_rom, () => { L2Night.Set(_rom, map, entry); return 0; }); }
+        catch (Exception ex) { Status = "The night look couldn't be written: " + ex.Message; LoadNight(); return; }
+        _main.NotifyRomModified(entry == null ? $"Lufia II: map {map:X2} back to daylight"
+            : $"Lufia II: map {map:X2} night look ({L2Night.StrengthNames[(int)entry.Strength]}, {L2Night.WhenNames[(int)entry.When]}{(entry.When == L2Night.When.Always ? "" : $" {flag:X2}")})");
+        UpdateNightNote();
+        Status = entry == null ? "This map shows in daylight again (written; Edit, Undo takes it back)." : "Night look written (Edit, Undo takes it back). Test in the game shows it.";
     }
 
     private (int, int, int, int, int) GraphicsOf(L2MapEdit edit) => (edit.BlockSetIndex, edit.TileSetIndex, edit.AnimIndex, edit.PaletteSetIndex, edit.ColourAnimIndex);

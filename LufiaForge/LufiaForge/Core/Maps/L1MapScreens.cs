@@ -37,9 +37,49 @@ public static class L1MapScreens
     private static HookPatch? _patch;
     private static HookPatch Patch => _patch ??= new(Sites, Code);
 
-    private static int CodeAt(RomBuffer rom) => rom.IsLufia2 ? -1 : Patch.AppliedAt(rom, FileOffset);
+    // the three places: the sprite builder's end and vblank are shared hook points (HookHub: the emote bubble and the
+    // cave's floor counter use them too), the menu check is ours alone (the menu button setting goes through us)
+    private static HookPatch.Site SpritesSite => Sites[0];
+    private static HookPatch.Site VBlankSite => Sites[1];
+    private static HookPatch.Site MenuSite => Sites[2];
+
+    // the code is found through the menu check's hook (the only place that's always ours)
+    private static int CodeAt(RomBuffer rom)
+    {
+        if (rom.IsLufia2 || MenuSite.At + 4 > rom.Length || rom.ReadByte(MenuSite.At) != 0x22) return -1;
+        int block = FileOffset((int)rom.ReadUInt24Le(MenuSite.At + 1)) - HookPatch.OffsetOf(MenuSite);
+        return Patch.CodeMatches(rom, block) ? block : -1;
+    }
     public static bool IsInstalled(RomBuffer rom) => CodeAt(rom) >= 0;
-    public static bool CanInstall(RomBuffer rom) => IsInstalled(rom) || (!rom.IsLufia2 && WithGameMenuButton(rom, Patch.IsOriginal));
+    public static bool CanInstall(RomBuffer rom) =>
+        IsInstalled(rom) || (!rom.IsLufia2 && WithGameMenuButton(rom, r => r.ReadBytes(MenuSite.At, 4).AsSpan().SequenceEqual(MenuSite.Original)));
+
+    // the corner map is in (both its routines on their hook points). without it Select still opens the full map
+    public static bool HasCornerMap(RomBuffer rom)
+    {
+        int code = CodeAt(rom);
+        if (code < 0) return false;
+        int snes = SnesAddress(code);
+        return HookHub.Has(rom, HookHub.SpritesBuilt, snes + HookPatch.OffsetOf(SpritesSite)) && HookHub.Has(rom, HookHub.VBlank, snes + HookPatch.OffsetOf(VBlankSite));
+    }
+
+    // the corner map can go in: no other hack's code holds the two hook points it needs
+    public static bool CornerMapPossible(RomBuffer rom) => HookHub.CanAttach(rom, HookHub.SpritesBuilt) && HookHub.CanAttach(rom, HookHub.VBlank);
+
+    // puts the corner map's routines on the shared hook points when they're free of other hacks' code (both or none).
+    // true when the corner map is in afterwards
+    public static bool AttachCorner(RomBuffer rom)
+    {
+        int code = CodeAt(rom);
+        if (code < 0) return false;
+        if (HasCornerMap(rom)) return true;
+        if (!CornerMapPossible(rom)) return false;
+        int snes = SnesAddress(code);
+        HookHub.Attach(rom, HookHub.SpritesBuilt, snes + HookPatch.OffsetOf(SpritesSite));
+        HookHub.Attach(rom, HookHub.VBlank, snes + HookPatch.OffsetOf(VBlankSite));
+        rom.FixChecksum();
+        return true;
+    }
 
     // check with the menu check at $01:823E as the game has it (B), whatever button the menu button setting picked
     private static T WithGameMenuButton<T>(RomBuffer rom, Func<RomBuffer, T> check)
@@ -76,20 +116,23 @@ public static class L1MapScreens
             // the menu button setting changes the check we hook: put the game's B back first, the button goes in our settings
             int button = MenuButtonPatch.Current(rom);
             if (button > 0) MenuButtonPatch.Set(rom, 0);
-            if (!Patch.IsOriginal(rom))
+            if (!rom.ReadBytes(MenuSite.At, 4).AsSpan().SequenceEqual(MenuSite.Original))
             {
                 if (button > 0) MenuButtonPatch.Set(rom, button);
-                throw new InvalidOperationException("The world map code these maps hook into isn't the US game's (another patch changed it), so the mini map can't be added.");
+                throw new InvalidOperationException("The field's menu check ($01:823E) isn't the US game's (another patch changed it), so the world maps can't be added.");
             }
             if (rom.Length < MapWriter.ExpandedSize) rom.Expand(MapWriter.ExpandedSize);
             var space = ExpansionSpace.Load(rom);
             int at = space.AllocateInOneBank(Code.Bytes.Length + DirSize, ExpansionSpace.Kind.Patch, CodeSpaceId);
             space.Save();
-            Patch.Write(rom, at, SnesAddress(at));
+            Patch.WriteCode(rom, at, SnesAddress(at));
+            Patch.WriteSite(rom, MenuSite, SnesAddress(at));
             rom.WriteBytes(at + Code.Bytes.Length, new byte[DirSize]);
             var (_, reg, mask) = MenuButtonPatch.Buttons[Math.Max(0, button)];
             SetMenuButton(rom, reg, mask);
         }
+        // the corner map when its hook points are free of other hacks' code, else the full map on Select alone
+        AttachCorner(rom);
         SetCorner(rom, corner);
         if (PlacesAt(rom) < 0) WritePlaces(rom, DefaultPlaces(rom));
         Refresh(rom, force: true);
@@ -104,7 +147,9 @@ public static class L1MapScreens
         int dir = code + Code.Bytes.Length;
         int region = (int)rom.ReadUInt24Le(dir + 8), places = (int)rom.ReadUInt24Le(dir + 4);
         int button = MenuButtonPatch.Current(rom);
-        Patch.Restore(rom);
+        HookHub.DetachRange(rom, HookHub.SpritesBuilt, code, code + Code.Bytes.Length);
+        HookHub.DetachRange(rom, HookHub.VBlank, code, code + Code.Bytes.Length);
+        rom.WriteBytes(MenuSite.At, MenuSite.Original);
         rom.WriteByte(MenuButtonPatch.Site + 7, 0x35);
         if (button > 0) MenuButtonPatch.Set(rom, button);
         var space = ExpansionSpace.Load(rom);

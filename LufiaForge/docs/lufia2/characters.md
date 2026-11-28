@@ -174,6 +174,13 @@ Notes on the table:
 - The only character-name table is the 6-byte ASCII name field inside each new-game record (section 3). The names start at file 0x2B2B0, 0x2B2CD, 0x2B2F1, 0x2B30E, 0x2B333, 0x2B353, 0x2B370; the stride varies.
 - Record 3's name reads **"Arty"**. The dialogue dictionary has "Artea" (0x775E3, a dictionary word). Whether the US menus show "Arty" or rename him later is open.
 - Order: 0 Maxim, 1 Selan, 2 Guy, 3 Artea, 4 Tia, 5 Dekar, 6 Lexis. There are 7 heroes; the 8th "stats" record is the EXP base (section 2).
+- Renaming (checked in BizHawk 2026-11-27): Selan's record set to "Selena" puts "Selena" in her RAM block and the main
+  menu shows it. 6 letters is the most the menu has room for: "Selena" already touches "LV16".
+- The dialogue doesn't use these names: only Maxim's is a code (`09`, the name picked at the start), every other
+  hero's name is typed into the text (178 lines say "Selan" in the US game, speaker prefixes like "Selan:" included).
+- Lufia Forge: the hero names in every list come from these records (`L2Characters.Names`, the stock "Arty" shown
+  as Artea), and the Characters page's "Make a new hero in this place" card renames in the dialogue
+  (`L2HeroMaker.RenameInTexts`) and takes over another hero's stats, growth, equip and learn bits and start record.
 
 ## 5. RAM block of a party member (stride 0xBE, Maxim at $7E:0BAD)
 
@@ -211,11 +218,77 @@ Party lists:
 - `$0A7B..7E` hero ids (FF = empty).
 - `$0A80..87` u16 block pointers for the party slots.
 
+## 6. More than 7 heroes (research 2026-11-27, built 2026-11-28: tools/heroes)
+
+What the game assumes about 7 heroes, from the decomp and the US ROM (C = read in code, V = checked in the ROM):
+
+- **Block pointers `$85:9EBA`** (V): entries 0-6 are the hero blocks `$0BAD`..`$1021`, 7-12 are the six monster
+  blocks of a battle (`$161B`..`$19D1`), 13 is the capsule block `$10DF`, and 14+ are other `$F6xx` lists. So ids 7-13
+  are taken in the block id space. Used by 8 routines (party pointers `$81` "X = the block of character X", events
+  `$80`, menus `$82`, a spell/tool list check `$83`).
+- **Actor ids** (C): 0-6 heroes, 10-4F story characters, 50+ map characters. 07-0F are free as actor ids.
+- **RAM** (C): the 7 blocks fill `$0BAD-$10DE`; `$10DF` is the capsule's block and `$119D-$11D7` capsule RAM, so the
+  array can't grow in place. New blocks need 0xBE bytes each in bank $7E (16-bit pointers).
+- **Unrolled for 7** (C): new-game init `$81:EC56` (InitHeroBlock x7), Ancient Cave reset (ResetHeroBlock x7), save
+  pack `$85:C954` and unpack (PackHeroRecord / UnpackHeroRecord x7), level-up count after loading (x7),
+  RecalcAllHeroStats `$82:994E` (loop of 7), the report screen `$8E:E642` (7 pointers, 7 sprites at `$8E:D903`).
+- **Bits** (V): item +08 (who can equip) and spell +0A (who can learn) are one byte, bit = hero. Bit 7 is clear in every
+  item (467) and every spell (40) of the US game, so an 8th hero has a bit; a 9th and 10th need a second byte (a side
+  table) and the users of PartyMemberBit `$82:9302` (1 << character, 8-bit) changed.
+- **Save** (C): slot n is at `$70:0000 + n * 0x800`. The whole slot is the buffer `$7E:3800-$3FFF`, encoded byte by
+  byte (DecodeSaveSlot `$80:914B`, EncodeSaveSlot `$80:9184`) with a checksum of the words from +4 to the end
+  (`$80:90FC`). The field state is at `$3800`, the save image (0x435 bytes) at `$3BC8`, its checksum at `$3FFD`. So a
+  slot has no spare room for more heroes.
+- **ROM tables per hero** (V): growth `$97:B62C` (7 x 0x70) is followed at once by start stats `$97:B93C` (7 x 14),
+  then the EXP base `$97:B99E` (7 x 2), then the encounter lists: none of them can grow in place. Also the new-game
+  records 0x2B2B0 and the Ancient Cave records (7 each), and the hero graphics (battle sprites, map sprites, menu
+  sprites) are per hero.
+- **Party size** stays 4 heroes + the capsule (`$0A7B` 4 bytes, `$0926` 5 bytes): more heroes means more to pick from,
+  not a bigger party.
+
+### Where the extra heroes' records can live (BizHawk survey, 2026-11-27)
+
+Kit: scratchpad `hero/ram` (survey.lua, runall.ps1). 8 runs of 40,000-80,000 frames with random buttons: the opening, a
+story battle with 4 heroes (opening `33 02` -> `53 01`), a shop (`18 01`), Cave to Sundletan B1/B2 with random
+battles, Alunze Castle, Tanbel and the world map. Each run logs the last frame every byte of `$7E:0000-$7F:FFFF`
+changed (the party was on its map by frame 1,200 in every run).
+
+- **Low RAM `$0000-$1FFF` is full.** No run of 16 bytes stayed unchanged after frame 3,000. The hero blocks have to be in
+  low RAM, because code running with the data bank set to a ROM bank reads them through the `$0000-$1FFF` mirror. So
+  the game keeps 7 hero blocks there, and an extra hero has to be swapped into one of them while it's in the party.
+- **High RAM has no safe free area.** The only 1 KB+ stretch left alone was `$7F:92C0-$9E3F`, but `$7F:0000` up is
+  where maps are unpacked (block sets, layers), so a bigger map than the ones visited would use it. `$7E:3B40-$3C7F` is
+  the save buffer (no run saved).
+- **Cartridge RAM works.** The header byte 0x7FD8 can go from 03 (8 KB) to 05 (32 KB), which adds `$70:2000-$70:7FFF`
+  (24 KB). But the game checks at boot that the RAM mirrors (BootCheckSramAndStart `$80:8084`: writes 0 to
+  `$70:0000`, compares `$70:2000`, resets when they differ), so 32 KB alone makes it reset at the title forever. Change
+  the `BNE` at `$80:809E` (file 0x9E, `D0 0C`) to `BRA` to the normal start (`80 0F`, lands on `$80:80AF`, which
+  puts `$70:0000` back). Checked in BizHawk: the game starts and plays, and bytes written at `$70:2345` and `$70:7FFF`
+  stay.
+
+### What was built (tools/heroes/README.md has the details)
+
+Up to 3 new heroes (8-10). The 7 slots stay; a table in the 32 KB cartridge RAM says which hero is in each slot, the
+heroes not in a slot are kept there, and a hero is moved into a slot whose hero isn't with the party when an event names
+it. Every place that reads per-hero data asks the table (battle palette, sprite sheet, swing and cast animations,
+growth, starting stats, EXP curve, map sprite, menu sprites, file screen, who can equip / learn). Each save slot keeps
+its own copy, matched to the save by a sum. Game facts found on the way:
+
+- `$85:9EBA` and `$153D` hero numbers are slots everywhere; no code works a hero number out of a block address.
+- Battle hero sprites: CopyHeroPose `$81:BB75` copies 2 x 0x100 bytes a pose (16 poses, 0x200 apart, offsets at
+  `$97:B534`), with the data bank set to the sheet's bank and `STA $2180`. A sheet in banks `$40-$7F` / `$C0-$FF` can't
+  be read that way (no WRAM port there).
+- The menu sprite loader `$86:8FF6` copies with an MVN it builds at `$7E:057D` (any bank works).
+- UnpackSaveData `$85:C60E` runs the new-game hero set-up (`$81:EC56`) first and puts the save over it; the save keeps
+  only Maxim's name, the other blocks start from their new-game record.
+- The level-up routines read growth and starting stats with the data bank at `$97`; the higher limits patch hooks
+  `$81:F8C5` and `$81:FABB` inside them, so the heroes patch changes only where they read.
+
 ## Open questions
 
 1. The stat order HP MP STR AGL INT GUT MGR comes from the brief, and only HP and STR were checked in game. GUT has zero growth and is capped at 199. Worth confirming in game that column 5 really is GUT (and column 3 AGL, column 4 INT).
 2. Is the "Arty" name really shown in the US menus?
 3. What are block+0x94 (u16), +0x06..0D, +0x37..0x50, and `$0B55`?
 4. Is the 7th equipment word really the field tool? Is item 0x1A9 "Arrow" the right reading of Maxim's starting tool?
-5. Are pointer entries 7-13 capsule monsters, and what is block 10DF?
+5. Answered (section 6): pointer entries 7-12 are the battle's monster blocks and 13 (`$10DF`) is the capsule's block.
 6. Is `$81:ED35` / `$85:B395` really the Ancient Cave reset? The data fits: everyone at level 1, gear and spells cleared.

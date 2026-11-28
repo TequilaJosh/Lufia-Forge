@@ -50,7 +50,7 @@ public static class L2StoryParty
     // as a hero (61-67) and "13 hero"
     public static SortedSet<int> Used(L2EventScript script, int head, int id)
     {
-        var used = new SortedSet<int>(L2Cutscene.ActorsUsed(script, head, id).Where(a => a >= 0 && a < 7));
+        var used = new SortedSet<int>(L2Cutscene.ActorsUsed(script, head, id).Where(a => a >= 0 && a < L2Heroes.Total));
         foreach (var st in script.Steps)
             if (st.Op >= 0x61 && st.Op <= 0x67) used.Add(L2EventCommands.SpeakerOf61[st.Op - 0x61]);
         return used;
@@ -145,7 +145,7 @@ public static class L2StoryParty
         keep.AddRange(party.Where(h => h > 0 && used.Contains(h)));
         keep.AddRange(party.Where(h => h > 0 && !used.Contains(h)));
         keep = keep.Distinct().Take(MaxParty).ToList();
-        string text = string.Join(", ", keep.Select(h => h == 0 ? "Maxim" : $"{L2EventCommands.HeroNames[h]} ({why.GetValueOrDefault(h, "")})"));
+        string text = string.Join(", ", keep.Select(h => h == 0 ? L2EventCommands.HeroNames[0] : $"{L2EventCommands.HeroName(h)} ({why.GetValueOrDefault(h, "")})"));
         return new Result(keep, text) { ForTest = forTest.Where(keep.Contains).ToList() };
     }
 
@@ -157,7 +157,7 @@ public static class L2StoryParty
         {
             var bytes = st.Bytes;
             if (bytes.Length < 2) continue;
-            if (st.Op is 0x2B or 0x2C && bytes[1] > 0 && bytes[1] < 7) changes.Add((bytes[1], st.Op == 0x2B));
+            if (st.Op is 0x2B or 0x2C && bytes[1] > 0 && bytes[1] < L2Heroes.Total) changes.Add((bytes[1], st.Op == 0x2B));
             else if (st.Op is 0x1A or 0x1B && Array.IndexOf(HeroFlag, (int)bytes[1]) is var hero && hero > 0) changes.Add((hero, st.Op == 0x1A));
         }
         return changes;
