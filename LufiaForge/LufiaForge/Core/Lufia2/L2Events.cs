@@ -173,7 +173,8 @@ public static class L2Events
         return boxes;
     }
 
-    // lines the text takes in its box (a trailing line break doesn't start one)
+    // lines the text takes in its box (a trailing line break doesn't start one: it's left out when written,
+    // L2EventText.Encode)
     public static int LineCount(string text)
     {
         var lines = text.Replace("\r", "").Split('\n');

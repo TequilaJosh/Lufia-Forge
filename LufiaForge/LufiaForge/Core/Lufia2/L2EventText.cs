@@ -91,9 +91,16 @@ public static class L2EventText
         }
     }
 
-    // the text packed for the game (without the end code)
+    // line breaks at the very end of a text. the game sizes the box by counting every break up to the end code
+    // ($80:C652), so a break there is an empty line at the bottom of the box (Artemis's 3-line box, 2026-11-28: an
+    // Enter after the last line). none of the game's own 5,452 texts end with one
+    public static bool EndsWithBreak(string text) => text.Replace("\r", "").EndsWith('\n');
+    public static string TrimEndBreaks(string text) => text.Replace("\r", "").TrimEnd('\n');
+
+    // the text packed for the game (without the end code). breaks at the end are left out (see EndsWithBreak)
     public static byte[] Encode(RomBuffer rom, string text)
     {
+        text = TrimEndBreaks(text);
         var sb = new StringBuilder();
         int i = 0;
         while (i < text.Length)

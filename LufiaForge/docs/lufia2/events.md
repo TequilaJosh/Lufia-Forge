@@ -69,6 +69,12 @@ the game's own scripts use it, **guess** = not confirmed.
   36-letter line spills into the lines under it and garbles them, and the 5th and 6th lines of a 6-line text came out
   as copies of the 1st and 2nd). Wider or longer text gets a soft warning on its card and on the Text page; it is still
   written as typed. More than 4 lines needs another text step.
+* **Box size.** Before the first letter, `$80:C652` measures the text up to its end code: the longest line goes in
+  `$125B`, the line count in `$125C` (1 + every 03 and 0C-0F; their widths and operand sizes come from the tables at
+  `$80:C744` / `$80:C764`). So a line break at the very end makes an empty line at the bottom of the box (Artemis's
+  3-line box, 2026-11-28, checked in BizHawk: 3 lines measured with the break, 2 without). None of the game's 5,452 texts
+  end with one; Lufia Forge leaves it out when it writes a text, and packs a text already saved with one again when its
+  event is saved.
 * **The Text page writes any length.** A line that fits its place is written there; a longer one is written the way
   the event editor writes: every event of the map that shows the line gets the new text and is laid out again in the
   map's added part, the block moving to the event space the first time (`L2Events.WriteText`,

@@ -218,7 +218,9 @@ public sealed class L2EventScript
     {
         if (!step.IsText) return (byte[])step.Bytes.Clone();
         byte[] text;
-        if (!step.TextChanged && (sameAddress && step.Bytes.Length == step.OriginalBytes.Length || !step.HasBackReference))
+        // (a text that ends with a line break gets packed again without it, so one written before that fix comes out
+        // right once its event is saved)
+        if (!step.TextChanged && !L2EventText.EndsWithBreak(step.Text) && (sameAddress && step.Bytes.Length == step.OriginalBytes.Length || !step.HasBackReference))
             text = step.TextRaw.Take(step.TextRaw.Length - 1).ToArray();
         else text = L2EventText.Encode(rom, step.Text.Replace("\r", ""));
         // written over its old bytes, shorter text gets filled up with pauses of no time (04 80) and a space
