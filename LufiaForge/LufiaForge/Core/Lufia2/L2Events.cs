@@ -275,6 +275,7 @@ public static class L2Events
         byte last = bytes[^1];
         bytes.RemoveAt(bytes.Count - 1);
         int fill = line.Length - 1 - bytes.Count;
+        if (fill % 2 == 1 && L2EventText.OneLonger(rom, bytes.ToArray()) is { } longer) { bytes = longer.ToList(); fill--; }
         if (fill % 2 == 1) { bytes.Add((byte)' '); fill--; }
         for (; fill > 0; fill -= 2) { bytes.Add(4); bytes.Add(0x80); }
         bytes.Add(last);

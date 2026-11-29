@@ -220,11 +220,15 @@ public sealed class L2EventScript
         byte[] text;
         // (a text that ends with a line break gets packed again without it, so one written before that fix comes out
         // right once its event is saved)
-        if (!step.TextChanged && !L2EventText.EndsWithBreak(step.Text) && (sameAddress && step.Bytes.Length == step.OriginalBytes.Length || !step.HasBackReference))
+        // (so does one filled up with a space before, which made its last line a letter wider)
+        if (!step.TextChanged && !L2EventText.EndsWithBreak(step.Text) && !L2EventText.HasPadSpace(step.TextRaw)
+            && (sameAddress && step.Bytes.Length == step.OriginalBytes.Length || !step.HasBackReference))
             text = step.TextRaw.Take(step.TextRaw.Length - 1).ToArray();
         else text = L2EventText.Encode(rom, step.Text.Replace("\r", ""));
-        // written over its old bytes, shorter text gets filled up with pauses of no time (04 80) and a space
+        // written over its old bytes, shorter text gets filled up with pauses of no time (04 80). an odd byte left over
+        // gets a packed piece written out (L2EventText.OneLonger), or a space if the text has none
         int fill = sameAddress && step.PadTo > 0 ? step.PadTo - (step.Bytes.Length + text.Length + 1) : 0;
+        if (fill % 2 == 1 && L2EventText.OneLonger(rom, text) is { } longer) { text = longer; fill--; }
         if (fill > 0)
         {
             var padded = text.ToList();

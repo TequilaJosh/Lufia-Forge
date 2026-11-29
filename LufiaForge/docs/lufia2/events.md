@@ -73,8 +73,15 @@ the game's own scripts use it, **guess** = not confirmed.
   `$125B`, the line count in `$125C` (1 + every 03 and 0C-0F; their widths and operand sizes come from the tables at
   `$80:C744` / `$80:C764`). So a line break at the very end makes an empty line at the bottom of the box (Artemis's
   3-line box, 2026-11-28, checked in BizHawk: 3 lines measured with the break, 2 without). None of the game's 5,452 texts
-  end with one; Lufia Forge leaves it out when it writes a text, and packs a text already saved with one again when its
-  event is saved.
+  end with one; Lufia Forge leaves it out when it writes a text. An event with a text saved with one (the event
+  editor's text box keeps room for a 3rd line, so it can't be seen) opens as edited, with the break taken off, and
+  Save writes it.
+* **Filling up a shortened text.** A text written over a longer one gets `04 80` (a pause of nothing) up to its old
+  size. An odd byte left over used to be a space at the end of the last line, which the editor showed (and put back
+  on every save) and which made that line a letter wider in the game (Artemis, 2026-11-29). Now one packed piece is
+  written out instead (a 2-letter word of one byte, a 3-letter word of two, or `0C`-`0F` as the mark plus `03`,
+  `L2EventText.OneLonger`); only a text with none of those still gets the space. The editor doesn't show a space
+  that comes right before the `04 80`s, and a text that has one gets packed again when its event is saved.
 * **The Text page writes any length.** A line that fits its place is written there; a longer one is written the way
   the event editor writes: every event of the map that shows the line gets the new text and is laid out again in the
   map's added part, the block moving to the event space the first time (`L2Events.WriteText`,
@@ -356,7 +363,7 @@ jumps as "go to step N"; code another event shares is marked "shared with ...". 
 is left (or with Save).
 
 1. **Same size: written over the old bytes.** When every step keeps its place and size (text may get shorter: it is
-   filled up with `04 80` pauses of nothing and a space) and nothing another event shares changes, only the changed
+   filled up with `04 80` pauses of nothing, see "Filling up a shortened text") and nothing another event shares changes, only the changed
    bytes are written.
 2. **Otherwise the block moves into the event space**, once per map. The event space is a bank of $A8-$BF taken from
    the packed files: the packed map files of that bank (the map editor moves those files too) are copied as they are to

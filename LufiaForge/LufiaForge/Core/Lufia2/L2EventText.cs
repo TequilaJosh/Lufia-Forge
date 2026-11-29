@@ -25,6 +25,8 @@ public static class L2EventText
         {
             byte b = rom.ReadByte(position++);
             if (b is 0x00 or 0x01 or 0x0B) { end = b; break; }
+            // the space that fills up a shortened text (before its 04 80s) isn't part of what was typed
+            if (b == 0x20 && PadFollows(rom, position)) continue;
             switch (b)
             {
                 case 0x03: sb.Append('\n'); break;
@@ -56,6 +58,58 @@ public static class L2EventText
         }
         next = position;
         return sb.ToString();
+    }
+
+    // only 04 80s (one or more) from at up to the end code: the fill of a text written over a longer one
+    // (L2EventScript.Encode). the game's own texts never have 04 80
+    private static bool PadFollows(RomBuffer rom, int at)
+    {
+        int count = 0;
+        while (at + 1 < rom.Length && rom.ReadByte(at) == 0x04 && rom.ReadByte(at + 1) == 0x80) { at += 2; count++; }
+        return count > 0 && at < rom.Length && rom.ReadByte(at) is 0x00 or 0x01 or 0x0B;
+    }
+
+    // true if packed text (end code included or not) has the fill space before 04 80s at its end
+    public static bool HasPadSpace(byte[] raw)
+    {
+        int at = raw.Length;
+        if (at > 0 && raw[at - 1] is 0x00 or 0x01 or 0x0B) at--;
+        int pads = 0;
+        while (at >= 2 && raw[at - 2] == 0x04 && raw[at - 1] == 0x80) { at -= 2; pads++; }
+        return pads > 0 && at >= 1 && raw[at - 1] == 0x20;
+    }
+
+    // the same packed text one byte longer, showing the same: one packed piece written out (a 2-letter word of one
+    // byte, a 3-letter word of two, or "." + line break as two). lets a text written over a longer one be filled up
+    // with 04 80s only, as a fill space at the end of the last line makes it a letter wider in the game (Artemis's
+    // thought bubble, 2026-11-29). null if it has no such piece
+    public static byte[]? OneLonger(RomBuffer rom, byte[] text)
+    {
+        var words = L2Text.Words(rom);
+        byte[]? Letters(string word)
+        {
+            var letters = word.Select(c => L2Charset.ToByte(rom, c)).ToArray();
+            return letters.All(l => l is >= 0x20) ? letters.Select(l => l!.Value).ToArray() : null;
+        }
+        byte[] Splice(int at, int length, byte[] with) => text.Take(at).Concat(with).Concat(text.Skip(at + length)).ToArray();
+        int breakAt = -1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            byte b = text[i];
+            if (b is 0x04 or 0x07) { i++; continue; }
+            if (b == 0x0A) { i += 2; continue; }
+            if (b is 0x05 or 0x06 && i + 1 < text.Length)
+            {
+                string word = words[(b == 0x05 ? 0 : 0x100) + text[i + 1]];
+                if (word.Length == 3 && Letters(word) is { } three) return Splice(i, 2, three);
+                i++;
+                continue;
+            }
+            if (b >= 0x80 && words[0x200 + (b & 0x7F)] is { Length: 2 } two && Letters(two) is { } letters) return Splice(i, 1, letters);
+            if (b is >= 0x0C and <= 0x0F && breakAt < 0) breakAt = i;
+        }
+        if (breakAt >= 0 && L2Charset.ToByte(rom, "?!,."[text[breakAt] - 0x0C]) is byte mark) return Splice(breakAt, 1, new byte[] { mark, 0x03 });
+        return null;
     }
 
     // checks typed text: returns what's wrong, or null

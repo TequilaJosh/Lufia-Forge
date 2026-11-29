@@ -225,6 +225,7 @@ public static class L2Dutch
         int room = step.OriginalLength - step.Bytes.Length - 1;   // the text's bytes without its end code
         if (text.Count > room) return false;
         int fill = room - text.Count;
+        if (fill % 2 == 1 && L2EventText.OneLonger(rom, text.ToArray()) is { } longer) { text = longer.ToList(); fill--; }
         if (fill % 2 == 1) { text.Add((byte)' '); fill--; }
         for (; fill > 0; fill -= 2) { text.Add(4); text.Add(0x80); }
         text.Add(step.End);

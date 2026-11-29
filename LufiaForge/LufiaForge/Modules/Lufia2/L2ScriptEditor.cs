@@ -892,6 +892,10 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         Info = "What it does: " + Summary() + $"\n{where} ({bytes} bytes), {_script.Steps.Count} steps, {texts} dialogue box{(texts == 1 ? "" : "es")}.";
         if (_script.Problem != null) Info += " It can't be changed here: " + _script.Problem;
         _saved = _script.TakeSnapshot();
+        // a text saved with a line break at its end (before those got left out) shows an empty line at the bottom of
+        // its box in the game, and the text box here doesn't show it. it's taken off now, so a Save fixes the ROM
+        var trailing = CanEdit ? _script.Steps.Where(s => s.IsText && L2EventText.EndsWithBreak(s.Text)).ToList() : new List<L2Step>();
+        foreach (var step in trailing) step.Text = L2EventText.TrimEndBreaks(step.Text);
         for (int i = 0; i < _script.Steps.Count; i++) Lines.Add(new L2LineVm(this, _script.Steps[i], i));
         foreach (var line in Lines) FillLine(line, fields: true);
         TestNeeds = eventItem.Entry != null ? L2Cutscene.DescribeNeeds(rom, _map, eventItem.Entry.Head, eventItem.Entry.Id) : "";
@@ -902,6 +906,12 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         UpdateBytesDump();
         SelectedLine = -1;
         SelectedLine = keepLine >= 0 && keepLine < Lines.Count ? keepLine : Lines.Count > 0 ? 0 : -1;
+        if (trailing.Count > 0)
+        {
+            IsDirty = true;
+            string steps = string.Join(", ", trailing.Select(s => _script.Steps.IndexOf(s) + 1));
+            Status = $"Edited: the text of step{(trailing.Count == 1 ? "" : "s")} {steps} ended with a line break, an empty line at the bottom of the box in the game. It's taken off; Save writes it.";
+        }
     }
 
     // what the event does in a few words: how it starts, its lines, flags and where it goes
