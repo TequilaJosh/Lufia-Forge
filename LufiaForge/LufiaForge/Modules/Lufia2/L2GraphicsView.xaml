@@ -135,6 +135,20 @@
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource GdCard}" VerticalAlignment="Top" IsEnabled="{Binding IsEditable}" Margin="0,0,0,8"
+                        Visibility="{Binding IsHeroSheet, Converter={StaticResource Vis}}">
+                    <StackPanel Width="340">
+                        <TextBlock Text="HERO BATTLE SPRITE" Style="{StaticResource GdSection}"/>
+                        <TextBlock Text="New colour set for this hero" Style="{StaticResource GdFieldLabel}" Margin="0,2,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button Content="Empty (black)" Style="{StaticResource LufiaButton}" Command="{Binding AddHeroSetCommand}" CommandParameter="empty" Width="150" Margin="0,0,8,0"
+                                    ToolTip="Make a new colour set of 16 black colours and give it to this hero; then click its colours above to set them."/>
+                            <Button Content="Copy of these colours" Style="{StaticResource LufiaButton}" Command="{Binding AddHeroSetCommand}" CommandParameter="copy" Width="180"
+                                    ToolTip="Make a new colour set that starts as the colours shown and give it to this hero, so you can change them without changing the other heroes."/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding HeroSetInfo}" Style="{StaticResource GdHint}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource GdCard}" VerticalAlignment="Top" IsEnabled="{Binding IsEditable}" Margin="0,0,0,8"
                         Visibility="{Binding IsMonsterSprite, Converter={StaticResource Vis}}">
                     <StackPanel Width="340">
                         <TextBlock Text="MONSTER BATTLE SPRITE" Style="{StaticResource GdSection}"/>

@@ -80,6 +80,13 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource GdCard}" Visibility="{Binding IsGameHero, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Width="240">
+                            <TextBlock Text="BATTLE COLOURS" Style="{StaticResource GdSection}"/>
+                            <ComboBox Style="{StaticResource GdCombo}" Width="220" HorizontalAlignment="Left" ItemsSource="{Binding PaletteOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Palette}"/>
+                            <TextBlock Text="{Binding PaletteHint}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
                 </WrapPanel>
 
                 <!-- a new hero (8-10): its looks and the hero whose animations it uses -->
@@ -93,7 +100,7 @@
                             <ComboBox Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding LookOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding LookFrom}"/>
                             <TextBlock Grid.Row="1" Text="Map sprite (number, Graphics > Map sprites)" Style="{StaticResource GdFieldLabel}"/>
                             <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource GdNumber}" HorizontalAlignment="Left" Text="{Binding MapSprite, UpdateSourceTrigger=LostFocus}"/>
-                            <TextBlock Grid.Row="2" Text="Sprite colours" Style="{StaticResource GdFieldLabel}"/>
+                            <TextBlock Grid.Row="2" Text="Battle and menu colours" Style="{StaticResource GdFieldLabel}"/>
                             <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding PaletteOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Palette}"/>
                             <TextBlock Grid.Row="3" Text="Swings, casts and EXP curve like" Style="{StaticResource GdFieldLabel}"/>
                             <ComboBox Grid.Row="3" Grid.Column="1" Style="{StaticResource GdCombo}" Width="200" HorizontalAlignment="Left" ItemsSource="{Binding StyleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Style}"/>

@@ -76,7 +76,9 @@ public partial class L2CharactersPage : L2Page
     [ObservableProperty] private int _mapSprite;
     [ObservableProperty] private int _palette;
     [ObservableProperty] private int _style;
-    public List<L2Option> PaletteOptions { get; } = new() { new L2Option(0, "First (most heroes)"), new L2Option(1, "Second (Guy's)") };
+    // the hero colour sets (L2HeroPalettes): the game's two, then added ones
+    [ObservableProperty] private List<L2Option> _paletteOptions = new();
+    [ObservableProperty] private string _paletteHint = "";
     // adding one
     [ObservableProperty] private string _addName = "";
     [ObservableProperty] private int _addFrom;
@@ -110,7 +112,11 @@ public partial class L2CharactersPage : L2Page
         ShowAdd();
         IsNewHero = index >= L2Characters.Count;
         IsGameHero = !IsNewHero;
+        PaletteOptions = Enumerable.Range(0, L2HeroPalettes.SetCount(rom)).Select(n => new L2Option(n, L2HeroPalettes.SetName(n))).ToList();
+        PaletteHint = "In battles and the menus. Change the colours or add a set in Graphics > Hero battle sprites. A battle has room for two sets at once: " +
+                      "a hero with a third different set in the party shows with the first one's colours.";
         if (IsNewHero) { LoadNew(index, items); return; }
+        Palette = L2HeroPalettes.ChoiceOf(rom, index);
         _newHero = null;
         var hero = _start.Heroes[index];
         Name = hero.Name; Level = hero.Level; Exp = hero.Exp; Ip = hero.Ip;
@@ -281,6 +287,8 @@ public partial class L2CharactersPage : L2Page
         if (IsNewHero) return WriteNew(heroIndex);
         L2Characters.Write(rom, heroIndex, new[] { Hp, Mp, Str, Agl, Int, Gut, Mgr });
         L2Characters.WriteExpBase(rom, heroIndex, ExpBase);
+        if (Palette != L2HeroPalettes.ChoiceOf(rom, heroIndex) && Palette >= 0 && Palette < L2HeroPalettes.SetCount(rom))
+            L2HeroPalettes.SetChoice(rom, heroIndex, Palette);
         int stat = Math.Clamp(GrowthStat, 0, 7);
         for (int row = 0; row < Bands.Count && row < _rows.Length; row++)
             _rows[row][stat] = stat == 7 ? Math.Clamp((int)Math.Round(Bands[row].Value * 256 / 100) - 1, 0, 255) : Math.Clamp((int)Math.Round(Bands[row].Value * 16), 0, 255);
@@ -345,7 +353,7 @@ public partial class L2CharactersPage : L2Page
             HeroNote = $"{hero.Name} has battle and menu sprites of its own now: Graphics > Hero battle sprites > {hero.Name}.";
         }
         hero.MapSprite = Math.Clamp(MapSprite, 0, 0xFF);
-        hero.Palette = Palette & 1;
+        hero.Palette = Math.Clamp(Palette, 0, L2HeroPalettes.SetCount(rom) - 1);
         hero.Style = Math.Clamp(Style, 0, L2Characters.Count - 1);
         L2Heroes.Write(rom, e, hero);
         _newHero = hero;

@@ -284,6 +284,30 @@ its own copy, matched to the save by a sum. Game facts found on the way:
 - The level-up routines read growth and starting stats with the data bank at `$97`; the higher limits patch hooks
   `$81:F8C5` and `$81:FABB` inside them, so the heroes patch changes only where they read.
 
+## 7. Battle and menu colours (checked in BizHawk 2026-11-28; tools/heropal)
+
+The heroes' battle and menu sprites (not the map sprites) show with one of two colour sets: `$97:CCF8` (set 0, Maxim,
+Selan, Artea, Tia, Dekar, Lexis) and `$97:CD18` (set 1, Guy). A hero's choice is a byte in `$97:B411` (battles) and
+`$86:9165` (menus). Before this the Graphics page showed the hero sheets with the map sprite rows, which was a guess.
+
+- **Battle:** LoadHeroSpritePalettes `$85:8AAF` copies the two sets (0x40 bytes) to the colour buffer `$7F:F35B`, sprite
+  palettes 4 and 5. `$15B5` = $0C, and a hero is drawn with palette (`$15B5` + its byte at `$139C` + 13 x place) & 7, so
+  the byte is 0 or 1. Sprite palette 6 (`$7F:F39B`) is the hit flash: the flash copies the fighter's row there, inverts
+  it and sets the byte to 2 while it blinks. Sprite palette 7 is the capsule monster (`$7E:4800`). So a battle has
+  room for two hero sets at once.
+- The bytes come from `$97:B411` at the battle start (`$81:8573`, ORed into `$139C`, which is 0 there) and again after
+  the formation swap in the command phase (`$81:CA29`). The 10 heroes patch hooks both reads (`PalOfA`).
+- **Menus:** LoadPartyPalettes `$86:911F` gives every party member its own row: 32 bytes from `$97:CCF8` + 32 x choice
+  (an MVN from bank `$97` at `$86:9150`) to `$04A0` + 32 x place (sprite palettes 4-7). The file and report screens
+  use the map sprite rows instead (`$86:916C`).
+
+The patch (L2HeroPalettes, tools/heropal/l2heropal.asm) lets a choice be any set: from 2 up they're in its block (up to
+30 more). Menus copy a set from 2 up out of the block (hook `$86:913E`, after the 10 heroes patch's `$86:9132`). In
+battle, after each of the two places that fill `$139C` (hooks `$81:858C` and `$81:CA3E`) the choices become rows: the
+lowest choice in the party gets row 0, the next one row 1, any third one row 0. LoadHeroSpritePalettes (hook
+`$85:8ABF`) loads those two sets. RAM `$7F:FEE0-FEE2`. Checked: a new set in battle and the menus, a third set falling
+back to row 0, a new hero (10 heroes patch) on its own set, and a ROM made in the window.
+
 ## Open questions
 
 1. The stat order HP MP STR AGL INT GUT MGR comes from the brief, and only HP and STR were checked in game. GUT has zero growth and is capped at 199. Worth confirming in game that column 5 really is GUT (and column 3 AGL, column 4 INT).

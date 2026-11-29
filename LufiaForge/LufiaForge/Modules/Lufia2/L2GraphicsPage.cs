@@ -68,7 +68,7 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
     private readonly List<byte[]> _undo = new(), _redo = new();
     private bool _refreshing;
     [ObservableProperty] private bool _canPaint;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(AddPaletteCommand), nameof(AddSpriteCommand), nameof(AddMonsterPaletteCommand), nameof(AddMonsterSpriteCommand), nameof(GiveToMonsterCommand))] private bool _isPainted;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(AddPaletteCommand), nameof(AddSpriteCommand), nameof(AddMonsterPaletteCommand), nameof(AddMonsterSpriteCommand), nameof(GiveToMonsterCommand), nameof(AddHeroSetCommand))] private bool _isPainted;
     [ObservableProperty] private int _zoom = 4;
     [ObservableProperty] private bool _showGrid = true;
     [ObservableProperty] private bool _fillTool;
@@ -82,6 +82,10 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
     // map sprites
     [ObservableProperty] private bool _isMapSprite;
     [ObservableProperty] private string _spriteInfo = "";
+
+    // hero battle sprites (their colour sets: L2HeroPalettes)
+    [ObservableProperty] private bool _isHeroSheet;
+    [ObservableProperty] private string _heroSetInfo = "";
 
     // monster battle sprites
     [ObservableProperty] private bool _isMonsterSprite;
@@ -122,9 +126,12 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         PaletteChoice = _asset.Palettes.Count > 0 ? _asset.DefaultPalette : 0;
         IsMapSprite = _asset.Kind == L2Gfx.Kind.MapSprite;
         IsMonsterSprite = _asset.Kind == L2Gfx.Kind.MonsterSprite;
+        IsHeroSheet = _asset.Hero >= 0;
         HasPaletteChoice = PaletteOptions.Count > 1 || IsMonsterSprite;
         PaletteTip = IsMapSprite
             ? "The colours the game shows this sprite with: one of the 8 sprite colour rows, or a new palette. Changing it writes the ROM (Edit, Undo takes it back)."
+            : IsHeroSheet
+            ? "The hero colour set this hero shows with in battles and the menus. Changing it writes the ROM (Edit, Undo takes it back)."
             : IsMonsterSprite
             ? "The sprite's own palettes (a monster names one with its Palette field on the Monsters page). The picture is shown, saved and matched with this one; Import writes the picture's colours into it when asked to."
             : "The colours the picture is shown, saved and matched with. Import writes the picture's colours here when asked to.";
@@ -151,6 +158,7 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         };
         ShowSpriteInfo();
         ShowMonsterInfo();
+        ShowHeroSetInfo();
     }
 
     // nothing here is a record field, only Import and the painter write the picture
@@ -161,6 +169,7 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
     {
         if (Loading || _refreshing) return;
         if (_asset?.Kind == L2Gfx.Kind.MapSprite) { SetSpriteColours(value); return; }
+        if (_asset?.Hero >= 0) { SetHeroColours(value); return; }
         Draw(keep: true);
     }
 
@@ -255,7 +264,8 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
             Hex = bgr.ToString("X4");
             int snes = L2Rom.FileToSnes(offset);
             ColourInfo = $"Colour {_colour % _pic!.RowSize} of row {_colour / _pic.RowSize}, at {offset:X6} (${snes >> 16:X2}:{snes & 0xFFFF:X4})." +
-                         (SharedSpriteRow(offset) is int row ? $" Other sprites use map sprite row {row} too, so Apply gives this sprite colours of its own." : "");
+                         (SharedSpriteRow(offset) is int row ? $" Other sprites use map sprite row {row} too, so Apply gives this sprite colours of its own." : "") +
+                         (SharedHeroSet(offset) is int set ? $" {string.Join(", ", OtherHeroesOn(set))} {(OtherHeroesOn(set).Count == 1 ? "uses" : "use")} this colour set too, so Apply gives {HeroName(_asset!.Hero)} a set of its own." : "");
         }
         else
         {
@@ -312,6 +322,7 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         }
         if (offset < 0) { Status = "Pick a colour first."; return; }
         if (SharedSpriteRow(offset) is int row) { ApplyOnOwnPalette(row, offset); return; }
+        if (SharedHeroSet(offset) is int set) { ApplyOnOwnHeroSet(set, offset); return; }
         if (!L2Gfx.SetColour(Rom, offset, EditedValue)) { Status = "Nothing changed: the colour is the same."; return; }
         Main.NotifyRomModified($"Lufia II: colour {EditedValue:X4} at {offset:X6} ({_asset.Name})");
         MarkRead();
@@ -359,6 +370,105 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         Refresh(() => IndexOfSprite(id), keep: true);
         Status = $"Colour row {row} is shared with other sprites, so sprite {L2Sprites.Name(id)} got colours of its own (new palette {palette}, a copy of the row) and only it changed." +
                  (grew ? " The ROM grew to make room." : "") + " To change the row for every sprite on it, use Map sprite colours under Palettes. Edit, Undo takes it back.";
+    }
+
+    // hero battle sprites: their colour sets (L2HeroPalettes)
+
+    private static string HeroName(int hero) => L2Characters.AllNames.ElementAtOrDefault(hero) ?? $"hero {hero + 1}";
+
+    private List<string> OtherHeroesOn(int set) =>
+        Rom == null || _asset == null ? new() : L2HeroPalettes.HeroesUsing(Rom, set).Where(h => h != _asset.Hero).Select(HeroName).ToList();
+
+    private int IndexOfHero(int hero) => _assets.FindIndex(a => a.Hero == hero);
+
+    // the set a colour of the hero sheet shown sits in, when another hero shows with that set too (set 0 is six of
+    // the game's heroes). null otherwise. changing such a colour in place would recolour them all
+    private int? SharedHeroSet(int offset)
+    {
+        if (Rom == null || _asset == null || _asset.Hero < 0) return null;
+        int set = L2HeroPalettes.ChoiceOf(Rom, _asset.Hero), at = L2HeroPalettes.SetAt(Rom, set);
+        if (offset < at || offset >= at + 32) return null;
+        return OtherHeroesOn(set).Count > 0 ? set : null;
+    }
+
+    // a colour change on a shared set: the hero gets a set of its own (a copy with the new colour), so only it changes
+    private void ApplyOnOwnHeroSet(int set, int offset)
+    {
+        if (Rom == null || Main == null || _asset == null) return;
+        int hero = _asset.Hero, colour = (offset - L2HeroPalettes.SetAt(Rom, set)) / 2;
+        var colours = L2HeroPalettes.Colours(Rom, set);
+        if (colours[colour] == EditedValue) { Status = "Nothing changed: the colour is the same."; return; }
+        colours[colour] = EditedValue;
+        var others = OtherHeroesOn(set);
+        var before = Rom.ToArray();
+        int made;
+        try { made = L2HeroPalettes.Add(Rom, colours); L2HeroPalettes.SetChoice(Rom, hero, made); }
+        catch (Exception ex)
+        {
+            if (!Rom.SameAs(before)) Rom.ReplaceAll(before);
+            Status = "Not written: " + ex.Message;
+            return;
+        }
+        bool grew = Rom.Length > before.Length;
+        Main.NotifyRomModified($"Lufia II: {HeroName(hero)} gets battle colours of its own ({L2HeroPalettes.SetName(made)}: {L2HeroPalettes.SetName(set)} with colour {colour} {EditedValue:X4})");
+        MarkRead();
+        Refresh(() => IndexOfHero(hero), keep: true);
+        Status = $"{string.Join(", ", others)} {(others.Count == 1 ? "shows" : "show")} with {L2HeroPalettes.SetName(set)} too, so {HeroName(hero)} got a colour set of its own " +
+                 $"({L2HeroPalettes.SetName(made)}, a copy) and only {HeroName(hero)} changed." + (grew ? " The ROM grew to make room." : "") +
+                 " To change a set for every hero using it, use Hero battle colours under Palettes. Edit, Undo takes it back.";
+    }
+
+    // gives the hero shown the set picked in the Colours list
+    private void SetHeroColours(int choice)
+    {
+        if (Rom == null || Main == null || _asset == null || _asset.Hero < 0) return;
+        int hero = _asset.Hero;
+        bool changed;
+        var before = Rom.ToArray();
+        try { changed = L2HeroPalettes.SetChoice(Rom, hero, choice); }
+        catch (Exception ex) { if (!Rom.SameAs(before)) Rom.ReplaceAll(before); Status = "Not changed: " + ex.Message; return; }
+        if (!changed) { Draw(keep: true); return; }
+        Main.NotifyRomModified($"Lufia II: {HeroName(hero)} shows with {L2HeroPalettes.SetName(choice)}");
+        MarkRead();
+        Refresh(() => IndexOfHero(hero), keep: true);
+        Status = $"{HeroName(hero)} now shows with {L2HeroPalettes.SetName(choice)} in battles and the menus. Edit, Undo takes it back.";
+    }
+
+    // adds a hero colour set (black, or the colours shown) and gives it to the hero shown
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private void AddHeroSet(string? how)
+    {
+        if (Rom == null || Main == null || _asset == null || _asset.Hero < 0 || _pic == null) return;
+        bool copy = how == "copy";
+        int hero = _asset.Hero;
+        var colours = copy ? L2HeroPalettes.Colours(Rom, L2HeroPalettes.ChoiceOf(Rom, hero)) : new int[16];
+        var before = Rom.ToArray();
+        int made;
+        try { made = L2HeroPalettes.Add(Rom, colours); L2HeroPalettes.SetChoice(Rom, hero, made); }
+        catch (Exception ex)
+        {
+            if (!Rom.SameAs(before)) Rom.ReplaceAll(before);
+            Status = "Not added: " + ex.Message;
+            return;
+        }
+        bool grew = Rom.Length > before.Length;
+        Main.NotifyRomModified($"Lufia II: {L2HeroPalettes.SetName(made)} ({(copy ? "a copy of" : "black, for")} {HeroName(hero)}'s colours)");
+        MarkRead();
+        Refresh(() => IndexOfHero(hero), keep: false);
+        Status = $"{L2HeroPalettes.SetName(made)} made ({(copy ? "a copy of the colours shown" : "all black")}) and given to {HeroName(hero)}. Click a colour above to change it." +
+                 (grew ? " The ROM grew to make room." : "") + " Edit, Undo takes it back.";
+    }
+
+    private void ShowHeroSetInfo()
+    {
+        if (Rom == null || _asset == null || _asset.Hero < 0) { HeroSetInfo = ""; return; }
+        int hero = _asset.Hero, set = L2HeroPalettes.ChoiceOf(Rom, hero);
+        var others = OtherHeroesOn(set);
+        string? why = L2HeroPalettes.CantApply(Rom);
+        HeroSetInfo = $"{HeroName(hero)} shows with {L2HeroPalettes.SetName(set)}" + (others.Count > 0 ? $", like {string.Join(", ", others)}." : ", its own.") +
+                      $" New sets: {L2HeroPalettes.Count(Rom)} of {L2HeroPalettes.MaxNew}. The menus show every hero with its own set. A battle has room for two sets at once: " +
+                      "the lowest-numbered set in the party and the next one up; a hero with a third different set shows with the first one's colours." +
+                      (why != null ? " " + why : "");
     }
 
     private static Brush Frozen(uint argb)
@@ -966,6 +1076,26 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         }
         var before = Rom.ToArray();
         string what;
+        // a hero on a set other heroes use too: the picture's colours go into a set of its own (a copy of the shared one
+        // with them) instead of changing everyone's
+        int heroSet = _asset.Hero >= 0 ? L2HeroPalettes.ChoiceOf(Rom, _asset.Hero) : -1;
+        string ownSet = "";
+        if (colours != null && heroSet >= 0 && SharedHeroSet(L2HeroPalettes.SetAt(Rom, heroSet)) != null)
+        {
+            var shared = L2HeroPalettes.Colours(Rom, heroSet);
+            var picked = Enumerable.Range(0, 16).Select(c => c < colours.Length ? L2Gfx.Bgr555(colours[c]) : shared[c]).ToArray();
+            if (!picked.Skip(1).SequenceEqual(shared.Skip(1)))
+            {
+                try
+                {
+                    int made = L2HeroPalettes.Add(Rom, picked);
+                    L2HeroPalettes.SetChoice(Rom, _asset.Hero, made);
+                    ownSet = $" Other heroes show with {L2HeroPalettes.SetName(heroSet)} too, so the picture's colours went into {L2HeroPalettes.SetName(made)}, {HeroName(_asset.Hero)}'s own now.";
+                }
+                catch (Exception ex) { if (!Rom.SameAs(before)) Rom.ReplaceAll(before); Status = "Not imported: " + ex.Message; return; }
+            }
+            colours = null;
+        }
         try { what = L2Gfx.Import(Rom, _asset, PaletteChoice, colourNumbers, colours); }
         catch (Exception ex)
         {
@@ -977,8 +1107,8 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
         bool grew = Rom.Length > before.Length;
         Main.NotifyRomModified($"Lufia II: graphics, {_asset.Name}");
         MarkRead();
-        Draw();
-        Status = $"Imported ({how}): {what}." + (grew ? " The ROM grew to 3 MB to make room." : "") +
+        if (ownSet.Length > 0) { int hero = _asset.Hero; Refresh(() => IndexOfHero(hero), keep: false); } else Draw();
+        Status = $"Imported ({how}): {what}." + ownSet + (grew ? " The ROM grew to 3 MB to make room." : "") +
                  (_asset.Kind == L2Gfx.Kind.BattleBackground && _asset.Note.Contains("Shares") ? " Backgrounds that share its layout or colours changed with it." : "") +
                  " Edit, Undo takes it back.";
         if (_asset.Kind == L2Gfx.Kind.MonsterSprite) MonsterSpritesEdited();

@@ -58,7 +58,7 @@ public static partial class L2Heroes
     public sealed class NewHero
     {
         public string Name { get; set; } = "";
-        // 0 / 1: which of the two hero sprite palettes it uses (as $97:B411)
+        // the hero colour set it shows with (as $97:B411: 0 / 1 the game's, 2 up L2HeroPalettes')
         public int Palette { get; set; }
         // the game's hero (0-6) whose swing and cast animations and EXP curve it uses
         public int Style { get; set; }
@@ -111,7 +111,7 @@ public static partial class L2Heroes
     public static void Write(RomBuffer rom, int e, NewHero hero)
     {
         int b = Data(rom), rec = b + AtRecX + e * RecordSize;
-        rom.WriteByte(b + AtPalX + e, (byte)(hero.Palette & 1));
+        rom.WriteByte(b + AtPalX + e, (byte)Math.Clamp(hero.Palette, 0, L2HeroPalettes.GameSets + L2HeroPalettes.MaxNew - 1));
         rom.WriteByte(b + AtStyleX + e, (byte)Math.Clamp(hero.Style, 0, L2Characters.Count - 1));
         rom.WriteByte(b + AtMapSprX + e, (byte)hero.MapSprite);
         rom.WriteByte(b + AtSheetX + e * 3, (byte)hero.Sheet);
@@ -179,7 +179,7 @@ public static partial class L2Heroes
             var hero = new NewHero
             {
                 Name = name.Trim(),
-                Palette = rom.ReadByte(PaletteTable + from) & 1,
+                Palette = rom.ReadByte(PaletteTable + from),
                 Style = from,
                 MapSprite = from,
                 Sheet = GameSheet(rom, from),

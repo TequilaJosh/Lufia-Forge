@@ -48,6 +48,8 @@ public static class L2Gfx
         // palette sets: the rows shown
         public IReadOnlyList<PaletteRow> PaletteRows { get; init; } = Array.Empty<PaletteRow>();
         public int DefaultPalette { get; init; }
+        // hero battle sprites: the hero (0-9) the sheet belongs to, -1 for everything else
+        public int Hero { get; init; } = -1;
         public string Note { get; init; } = "";
         public override string ToString() => Name;
     }
@@ -126,15 +128,17 @@ public static class L2Gfx
                 Note = $"48 x 48, packed file {CapsuleFile + n:X3}, colours at $97:{0xD258 + n * 0x20:X4}. Colour 0 is see-through.",
             });
         list.AddRange(MonsterSpriteAssets(rom));
-        var spritePals = Rows("Map sprite colours", MapSpritePalette, 8, 0x20);
+        // the heroes' battle and menu sprites show with a hero colour set (L2HeroPalettes): the game's two, then added ones
+        var heroSets = HeroSets(rom);
         for (int hero = 0; hero < 7; hero++)
         {
             int sheetAt = L2Rom.SnesToFile((int)rom.ReadUInt24Le(HeroTable + hero * 3));
             list.Add(new Asset
             {
                 Group = "Hero battle sprites", Name = L2Rom.Heroes[hero], Kind = Kind.RomSheet, Id = sheetAt, Size = HeroSizes[hero], Columns = 8, Bpp = 4,
-                Palettes = spritePals, DefaultPalette = 1,
-                Note = $"4bpp tiles at {sheetAt:X6} (${L2Rom.FileToSnes(sheetAt):X6}), 0x{HeroSizes[hero]:X} bytes, 8 tiles across as the game copies them. Which colours the game uses isn't traced yet: pick a set below.",
+                Palettes = heroSets, DefaultPalette = L2HeroPalettes.ChoiceOf(rom, hero), Hero = hero,
+                Note = $"4bpp tiles at {sheetAt:X6} (${L2Rom.FileToSnes(sheetAt):X6}), 0x{HeroSizes[hero]:X} bytes, 8 tiles across as the game copies them. " +
+                       "Colours: the hero colour set picked above, in battles and the menus.",
             });
         }
         // new heroes (L2Heroes) with a sheet of their own
@@ -145,7 +149,8 @@ public static class L2Gfx
             list.Add(new Asset
             {
                 Group = "Hero battle sprites", Name = L2Characters.AllNames.ElementAtOrDefault(L2Characters.Count + e) ?? $"hero {L2Characters.Count + e + 1}",
-                Kind = Kind.RomSheet, Id = sheetAt, Size = L2Heroes.SheetSize, Columns = 8, Bpp = 4, Palettes = spritePals, DefaultPalette = 1,
+                Kind = Kind.RomSheet, Id = sheetAt, Size = L2Heroes.SheetSize, Columns = 8, Bpp = 4, Palettes = heroSets,
+                DefaultPalette = L2HeroPalettes.ChoiceOf(rom, L2Characters.Count + e), Hero = L2Characters.Count + e,
                 Note = $"A new hero's own sheet: 4bpp tiles at {sheetAt:X6} (${L2Rom.FileToSnes(sheetAt):X6}), 0x{L2Heroes.SheetSize:X} bytes, laid out like the game's heroes'.",
             });
         }
@@ -550,6 +555,10 @@ public static class L2Gfx
         return new MapSpriteEntry(flags, row, gfx, (flags & 2) != 0 ? 4 : 2, (flags & 1) != 0 ? 4 : 2, frames);
     }
 
+    // the colour sets a hero's battle and menu sprites can use (L2HeroPalettes)
+    public static List<PaletteChoice> HeroSets(RomBuffer rom) =>
+        Enumerable.Range(0, L2HeroPalettes.SetCount(rom)).Select(n => new PaletteChoice(L2HeroPalettes.SetName(n), L2HeroPalettes.SetAt(rom, n))).ToList();
+
     // the colours a map sprite can use: the 8 sprite rows, then the new palettes (L2Sprites)
     public static List<PaletteChoice> MapSpritePalettes(RomBuffer rom) =>
         Rows("Map sprite colours", MapSpritePalette, 8, 0x20)
@@ -597,6 +606,9 @@ public static class L2Gfx
             list.Add(new Asset { Group = G, Name = $"Capsule monster colours: {L2Capsules.MonsterName(rom, c)}", Kind = Kind.Palette,
                 PaletteRows = Enumerable.Range(0, 5).Select(f => new PaletteRow($"Form {f + 1}", CapsulePalettes + (c * 5 + f) * 0x20, 16)).ToList(),
                 Note = $"A row of 16 per form, at $97:{0xD258 + c * 5 * 0x20:X4}. Colour 0 is see-through." });
+        list.Add(new Asset { Group = G, Name = "Hero battle colours", Kind = Kind.Palette,
+            PaletteRows = Enumerable.Range(0, L2HeroPalettes.SetCount(rom)).Select(n => new PaletteRow(L2HeroPalettes.SetName(n), L2HeroPalettes.SetAt(rom, n), 16)).ToList(),
+            Note = "The colour sets of the heroes' battle and menu sprites: the game's two at $97:CCF8, then any Lufia Forge added. A change here changes every hero using the set. Colour 0 is see-through." });
         list.Add(new Asset { Group = G, Name = "Map sprite colours", Kind = Kind.Palette, PaletteRows = RowsOf("Sprite row", MapSpritePalette, 8),
             Note = "The 8 rows people, monsters and objects on maps use (each sprite names its row), at $A6:BF00. Colour 0 is see-through." });
         int newPals = L2Sprites.PaletteCount(rom);
