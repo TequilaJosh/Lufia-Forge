@@ -254,7 +254,8 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
             Red = bgr & 31; Green = bgr >> 5 & 31; Blue = bgr >> 10 & 31;
             Hex = bgr.ToString("X4");
             int snes = L2Rom.FileToSnes(offset);
-            ColourInfo = $"Colour {_colour % _pic!.RowSize} of row {_colour / _pic.RowSize}, at {offset:X6} (${snes >> 16:X2}:{snes & 0xFFFF:X4}).";
+            ColourInfo = $"Colour {_colour % _pic!.RowSize} of row {_colour / _pic.RowSize}, at {offset:X6} (${snes >> 16:X2}:{snes & 0xFFFF:X4})." +
+                         (SharedSpriteRow(offset) is int row ? $" Other sprites use map sprite row {row} too, so Apply gives this sprite colours of its own." : "");
         }
         else
         {
@@ -310,6 +311,7 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
             return;
         }
         if (offset < 0) { Status = "Pick a colour first."; return; }
+        if (SharedSpriteRow(offset) is int row) { ApplyOnOwnPalette(row, offset); return; }
         if (!L2Gfx.SetColour(Rom, offset, EditedValue)) { Status = "Nothing changed: the colour is the same."; return; }
         Main.NotifyRomModified($"Lufia II: colour {EditedValue:X4} at {offset:X6} ({_asset.Name})");
         MarkRead();
@@ -319,6 +321,45 @@ public partial class L2GraphicsPage : L2Page, LufiaForge.ViewModels.IPendingEdit
 
     // the colour editor's Apply (for tests)
     public void ApplyColourNow() => ApplyColour();
+
+    // the map sprite row a colour of the sprite shown sits in, when other sprites use that row too (row 1 alone is 82
+    // sprites: tia, selan, dekar, most townsfolk). null otherwise. changing such a colour in place recolours all of
+    // them (the user's 2026-11-28 report: artea's new colours on tia and maxim's spirit)
+    private int? SharedSpriteRow(int offset)
+    {
+        if (Rom == null || _asset?.Kind != L2Gfx.Kind.MapSprite) return null;
+        int rows = L2Gfx.MapSpritePalette;
+        if (offset < rows || offset >= rows + 8 * 0x20 || L2Sprites.PaletteOf(Rom, _asset.Id) > 0) return null;
+        int row = (offset - rows) / 0x20, id = _asset.Id;
+        bool others = Enumerable.Range(0, L2Sprites.Count(Rom)).Any(s => s != id && L2Sprites.PaletteOf(Rom, s) == 0 && L2Sprites.RowOf(Rom, s) == row);
+        return others ? row : null;
+    }
+
+    // a colour change on a shared row: the sprite gets a palette of its own (a copy of the row with the new colour),
+    // so only it changes. the row itself is still there to change for all under Palettes > Map sprite colours
+    private void ApplyOnOwnPalette(int row, int offset)
+    {
+        if (Rom == null || Main == null || _asset == null) return;
+        int id = _asset.Id, colour = (offset - L2Gfx.MapSpritePalette) % 0x20 / 2;
+        var colours = Enumerable.Range(0, 16).Select(c => Rom.ReadUInt16Le(L2Gfx.MapSpritePalette + row * 0x20 + c * 2) & 0x7FFF).ToArray();
+        if (colours[colour] == EditedValue) { Status = "Nothing changed: the colour is the same."; return; }
+        colours[colour] = EditedValue;
+        var before = Rom.ToArray();
+        int palette;
+        try { palette = L2Sprites.AddPalette(Rom, colours); L2Sprites.SetPalette(Rom, id, palette); }
+        catch (Exception ex)
+        {
+            if (!Rom.SameAs(before)) Rom.ReplaceAll(before);
+            Status = "Not written: " + ex.Message;
+            return;
+        }
+        bool grew = Rom.Length > before.Length;
+        Main.NotifyRomModified($"Lufia II: map sprite {L2Sprites.Name(id)} gets colours of its own (new palette {palette}: row {row} with colour {colour} {EditedValue:X4})");
+        MarkRead();
+        Refresh(() => IndexOfSprite(id), keep: true);
+        Status = $"Colour row {row} is shared with other sprites, so sprite {L2Sprites.Name(id)} got colours of its own (new palette {palette}, a copy of the row) and only it changed." +
+                 (grew ? " The ROM grew to make room." : "") + " To change the row for every sprite on it, use Map sprite colours under Palettes. Edit, Undo takes it back.";
+    }
 
     private static Brush Frozen(uint argb)
     {
