@@ -132,7 +132,7 @@
                     <StackPanel MaxWidth="760">
                         <TextBlock Text="MAKE A NEW HERO IN THIS PLACE" Style="{StaticResource GdSection}"/>
                         <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="Turn this hero into someone else for the whole game: give it a name above (menus, battles and every list in Lufia Forge use it; you're asked about the dialogue), then take over how another hero fights, if you like. To have more heroes instead, use Add a hero below."/>
+                                   Text="Turn this hero into someone else for the whole game: give it a name above (menus, battles and every list in Lufia Forge use it; you're asked about the dialogue), then take over how another hero fights, if you like. To have more heroes instead, use Add a hero above."/>
                         <WrapPanel>
                             <TextBlock Text="Take from" Style="{StaticResource GdFieldLabel}" VerticalAlignment="Center"/>
                             <ComboBox Style="{StaticResource GdCombo}" Width="130" Margin="6,0,10,0" ItemsSource="{Binding OtherHeroes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding CopyFrom}"/>
