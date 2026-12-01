@@ -173,16 +173,17 @@
                         <Border Grid.Row="0" Padding="8,6"
                                 Background="{StaticResource SurfacePurpleBrush}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Offset:" Style="{StaticResource LufiaLabel}"
-                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Address: $" Style="{StaticResource LufiaLabel}"
+                                           VerticalAlignment="Center" Margin="0,0,2,0"/>
                                 <TextBox Style="{StaticResource LufiaTextBox}"
-                                         Text="{Binding HexOffset, UpdateSourceTrigger=PropertyChanged}"
+                                         Text="{Binding HexOffsetText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Hex, like 7E0A8A or 0A8A (WRAM runs from 7E0000 to 7FFFFF)"
                                          Width="80" Margin="0,0,8,0"/>
-                                <Button Content="+" Style="{StaticResource LufiaButton}"
-                                        Command="{Binding HexScrollUpCommand}"
-                                        Padding="8,2" Margin="0,0,4,0" FontFamily="Consolas" FontWeight="Bold"/>
                                 <Button Content="-" Style="{StaticResource LufiaButton}"
-                                        Command="{Binding HexScrollDownCommand}"
+                                        Command="{Binding HexScrollUpCommand}" ToolTip="Back 256 bytes"
+                                        Padding="8,2" Margin="0,0,4,0" FontFamily="Consolas" FontWeight="Bold"/>
+                                <Button Content="+" Style="{StaticResource LufiaButton}"
+                                        Command="{Binding HexScrollDownCommand}" ToolTip="On 256 bytes"
                                         Padding="8,2" FontFamily="Consolas" FontWeight="Bold"/>
                             </StackPanel>
                         </Border>

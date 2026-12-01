@@ -319,7 +319,7 @@ public sealed class CutsceneTimelineView : DockPanel
                 int speed = Closest(s => tiles * CutsceneStage.FramesPerTile(s));
                 _stage.SetPathSpeed(opBytes[1], speed);
                 _panel.Changed();
-                return $"Walk speed set to {speed} for path {opBytes[1]} (applies to every line using that path; ✔ Apply writes it).";
+                return $"Walk speed set to {speed} for path {opBytes[1]} (it counts for every line using that path).";
             }
             case >= 0x10 and <= 0x13:
             {

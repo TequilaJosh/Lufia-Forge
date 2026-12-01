@@ -519,7 +519,7 @@ public partial class EventEditorPanel : UserControl, LufiaForge.ViewModels.IPend
             HelpText.Text = value
                 ? "The lines on the left are the cutscene's timeline; click one to see the stage at that moment, ▶ Play to watch from there. " +
                   "＋ adds a command below a line (Characters, Camera & screen, Music & sound, Timing…). On the stage, click a tile to move the " +
-                  "selected \"Place a character\" / \"Move the camera\" line there; walks are edited under the stage. ✔ Apply writes the cutscene, 💾 the walks."
+                  "selected \"Place a character\" / \"Move the camera\" line there; walks are edited under the stage. The cutscene and its walks go into the project on their own (or with Apply at the top)."
                 : DefaultHelp;
         }
     }

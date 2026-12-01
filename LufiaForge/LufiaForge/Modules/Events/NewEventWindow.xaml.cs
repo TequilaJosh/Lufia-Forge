@@ -161,7 +161,7 @@ public partial class NewEventWindow : Window
         else
         {
             ok &= TalkCombo.SelectedItem is Choice;
-            ChoiceText.Text = TalkCombo.SelectedItem is Choice choice ? $"Talking to character {choice.Event + 1} plays the new event." : "Choose the character.";
+            ChoiceText.Text = TalkCombo.SelectedItem is Choice choice ? $"Talking to character {choice.Event} plays the new event." : "Choose the character.";
         }
         OkButton.IsEnabled = ok;
     }

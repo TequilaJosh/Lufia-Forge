@@ -179,6 +179,33 @@ public static class CommunityPatches
         return _lastCrc == Lufia2CleanCrc;
     }
 
+    // a project made from the clean rom opens with shrine maps CF and F1 fixed (Lufia2.L2ShrineFix), so its rom isn't
+    // the clean one anymore. it still counts as clean when that fix is the only change: the hack then goes on the
+    // clean rom the project started from
+    public static bool IsCleanLufia2OrShrineFixed(RomBuffer rom) => IsCleanLufia2(rom) || CleanBeforeShrineFix(rom) != null;
+
+    private static byte[]? _fixedBaseFor, _fixedBase;
+
+    private static byte[]? CleanBeforeShrineFix(RomBuffer rom)
+    {
+        var start = rom.Original;
+        if (start == null || start.Length != 0x280000) return null;   // (the fix grows the rom to 3 MB)
+        if (!ReferenceEquals(start, _fixedBaseFor))
+        {
+            _fixedBaseFor = start; _fixedBase = null;
+            try
+            {
+                if (Crc32(start) == Lufia2CleanCrc)
+                {
+                    var copy = new RomBuffer((byte[])start.Clone(), "");
+                    if (Lufia2.L2ShrineFix.Needed(copy)) { Lufia2.L2ShrineFix.Apply(copy); _fixedBase = copy.ToArray(); }
+                }
+            }
+            catch (Exception) { _fixedBase = null; }
+        }
+        return _fixedBase != null && rom.SameAs(_fixedBase) ? start : null;
+    }
+
     // how much of the patch's records the rom has (0 to 1)
     private static double Match(RomBuffer rom, string file)
     {
@@ -199,7 +226,11 @@ public static class CommunityPatches
     // applies hack id to the whole rom (grows it to 4 MB). clean rom only
     public static void ApplyLufia2Hack(RomBuffer rom, string id)
     {
-        if (!IsCleanLufia2(rom)) throw new InvalidOperationException("These patches go on a clean, unedited Lufia II (USA) ROM.");
+        if (!IsCleanLufia2(rom))
+        {
+            if (CleanBeforeShrineFix(rom) is not { } clean) throw new InvalidOperationException("These patches go on a clean, unedited Lufia II (USA) ROM.");
+            rom.ReplaceAll((byte[])clean.Clone());   // (the shrine fix comes out first: the hack's records are made for the clean rom)
+        }
         string file = Lufia2Hacks.First(h => h.Id == id).File;
         rom.ReplaceAll(IpsHandler.ApplyPatch(rom.ToArray(), Load(file)));
         rom.FixChecksum();

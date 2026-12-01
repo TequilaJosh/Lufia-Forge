@@ -581,7 +581,7 @@ public partial class CutsceneStageView : UserControl
         var (abs, operand) = Who(actor);
         Insert(new byte[] { (byte)(0x14 | abs), (byte)_map.Paths.Count, (byte)operand });
         StageInfo.Text = $"{actor.Name} walks to ({x}, {y}) on new path {_map.Paths.Count} (sideways first, then up/down). " +
-                         "Change the route or speed under the stage; ✔ Apply writes the walk too.";
+                         "Change the route or speed under the stage; it goes into the project with the cutscene.";
     }
 
     // true when walks were added or changed and aren't written yet

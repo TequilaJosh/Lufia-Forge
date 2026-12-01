@@ -73,7 +73,7 @@ public partial class PatchManagerViewModel : ObservableObject
     {
         Name = name, Category = "Community", Icon = "📜", Credit = "the Frue Lufia project, built on relnqshd's patches and many others' work (see its readme)",
         Summary = summary, Description = description + " It rewrites much of the game and grows the ROM to 4 MB, so it goes on a clean, unedited ROM: add it first, then make your edits. Only one of these four can be in a ROM.",
-        IsApplied = rom => CommunityPatches.Lufia2HackIn(rom) == id, IsOriginal = CommunityPatches.IsCleanLufia2, Apply = rom => CommunityPatches.ApplyLufia2Hack(rom, id),
+        IsApplied = rom => CommunityPatches.Lufia2HackIn(rom) == id, IsOriginal = CommunityPatches.IsCleanLufia2OrShrineFixed, Apply = rom => CommunityPatches.ApplyLufia2Hack(rom, id),
         NeedsExpandedRom = false, ReloadsAll = true,
         ConfirmText = $"Apply {name} to this ROM?\n\nIt rewrites much of the game and grows the ROM to 4 MB. It can't be taken out again: keep a copy of the clean ROM.",
         BlockedText = "Can't be added here: it goes on a clean, unedited Lufia II (USA) ROM. Open a clean ROM, add it first, then make your edits.",

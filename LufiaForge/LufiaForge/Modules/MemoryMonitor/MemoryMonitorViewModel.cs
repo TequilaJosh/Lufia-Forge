@@ -76,16 +76,7 @@ public partial class MemoryMonitorViewModel : ObservableObject, IDisposable
         // the user's own labels
         Lufia1AddressMap.LoadCustom();
 
-        // default watches for Lufia 1, checked PAR code addresses
-        Watches.Add(new WatchItem(0x7E157F, "Hero Current HP",  WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E15F1, "Hero Max HP",      WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E1587, "Hero Current MP",  WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E15F9, "Hero Max MP",      WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E14CF, "Gold (full)",       WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E141A, "Experience",        WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E16F0, "Hero ATP",          WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E16F8, "Hero DFP",          WatchSize.U16));
-        Watches.Add(new WatchItem(0x7E1710, "Hero STR",          WatchSize.U16));
+        foreach (var (address, label, size) in Lufia1Watches) Watches.Add(new WatchItem(address, label, size));
 
         _host.Attached += () =>
         {
@@ -120,7 +111,32 @@ public partial class MemoryMonitorViewModel : ObservableObject, IDisposable
         _pendingRomPath = rom.FilePath;
         Lufia1AddressMap.Game = rom.Game;
         OnPropertyChanged(nameof(AddressCategories));
+
+        // the starting watches follow the game, unless you changed the list yourself
+        var wanted = rom.IsLufia2 ? Lufia2Watches : Lufia1Watches;
+        var other = rom.IsLufia2 ? Lufia1Watches : Lufia2Watches;
+        if (Watches.Select(w => w.SnesAddr).SequenceEqual(other.Select(w => w.Address)))
+        {
+            Watches.Clear();
+            foreach (var (address, label, size) in wanted) Watches.Add(new WatchItem(address, label, size));
+        }
     }
+
+    // the starting watches. lufia 1: checked PAR code addresses. lufia II: the checked ones from Lufia1AddressMap
+    private static readonly (int Address, string Label, WatchSize Size)[] Lufia1Watches =
+    [
+        (0x7E157F, "Hero Current HP", WatchSize.U16), (0x7E15F1, "Hero Max HP", WatchSize.U16),
+        (0x7E1587, "Hero Current MP", WatchSize.U16), (0x7E15F9, "Hero Max MP", WatchSize.U16),
+        (0x7E14CF, "Gold (full)", WatchSize.U16), (0x7E141A, "Experience", WatchSize.U16),
+        (0x7E16F0, "Hero ATP", WatchSize.U16), (0x7E16F8, "Hero DFP", WatchSize.U16), (0x7E1710, "Hero STR", WatchSize.U16),
+    ];
+    private static readonly (int Address, string Label, WatchSize Size)[] Lufia2Watches =
+    [
+        (0x7E0BBE, "Maxim HP", WatchSize.U16), (0x7E0BD2, "Maxim Max HP", WatchSize.U16),
+        (0x7E0BC0, "Maxim MP", WatchSize.U16), (0x7E0BD6, "Maxim Max MP", WatchSize.U16),
+        (0x7E0A8A, "Gold", WatchSize.U16), (0x7E0BBB, "Maxim Level", WatchSize.U8),
+        (0x7E05AC, "Current map", WatchSize.U8), (0x7E06BA, "Hero X (tiles)", WatchSize.U8), (0x7E06E2, "Hero Y (tiles)", WatchSize.U8),
+    ];
 
     // writes the ROM BizHawk should play (the project as it is right now) and returns its path
     public Func<string?>? PrepareRom { get; set; }
@@ -271,7 +287,29 @@ public partial class MemoryMonitorViewModel : ObservableObject, IDisposable
         RefreshHexView();
     }
 
-    partial void OnHexOffsetChanged(int value) => RefreshHexView();
+    partial void OnHexOffsetChanged(int value)
+    {
+        RefreshHexView();
+        // the box shows the full address in hex, but not while you're typing a different way to write the same one
+        if (ParseHexOffset(HexOffsetText) != value) HexOffsetText = $"{0x7E0000 + value:X6}";
+    }
+
+    // the address box: hex, a full address (7E0A8A, $7F0000) or just the WRAM offset (0A8A)
+    [ObservableProperty] private string _hexOffsetText = "7E0000";
+
+    partial void OnHexOffsetTextChanged(string value)
+    {
+        if (ParseHexOffset(value) is int offset && offset != HexOffset) HexOffset = offset;
+    }
+
+    private static int? ParseHexOffset(string text)
+    {
+        text = text.Trim().TrimStart('$');
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) text = text[2..];
+        if (!int.TryParse(text, NumberStyles.HexNumber, null, out int value)) return null;
+        if (value >= 0x7E0000) value -= 0x7E0000;
+        return value >= 0 && value < WramSize ? value : null;
+    }
 
     // label search (looking up known addresses)
     partial void OnLabelSearchTextChanged(string value)
