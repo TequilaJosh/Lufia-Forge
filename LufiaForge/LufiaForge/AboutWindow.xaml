@@ -52,6 +52,8 @@
 
                 <TextBlock Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"
                            Text="Lufia &amp; The Fortress of Doom and Lufia II: Rise of the Sinistrals are (c) Taito / Neverland / Square Enix. Lufia Forge is an unofficial fan tool and contains no game data; it edits ROMs you own."/>
+                <TextBlock Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"
+                           Text="Lufia Forge's code is under the MIT license. Hacks you make with it are yours, and the code it adds to a ROM can be used with no conditions: share hacks as patches, never ROMs, and don't sell them. The details, and the licenses of BizHawk, the SPC player and the fan patches, are in the licenses folder next to Lufia Forge."/>
             </StackPanel>
         </ScrollViewer>
 

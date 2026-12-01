@@ -3,9 +3,20 @@
 ROM hack toolkit for **Lufia & The Fortress of Doom** (SNES, US, Taito 1993) and **Lufia II: Rise of the Sinistrals**
 (SNES, US, Taito 1995). Built in C# WPF (.NET 8). Each phase below has its own checklist file.
 
-**Current version: 0.4.0-beta.30.** Get the installer (`LufiaForge-win-Setup.exe`) from
+**Current version: 0.4.0-beta.33.** Get the installer (`LufiaForge-win-Setup.exe`) from
 [Lufia-Forge-Releases](https://github.com/TequilaJosh/Lufia-Forge-Releases/releases); installed copies update themselves.
 Source releases are on this repo's [Releases](https://github.com/TequilaJosh/Lufia-Forge/releases) page.
+
+## License
+
+- **The code** is under the [MIT license](./LICENSE): use it, fork it, change it, keep the copyright notice.
+- **Hacks made with Lufia Forge** belong to their makers, and the code Lufia Forge adds to a ROM can be used with
+  no conditions. Share hacks as patches, never ROMs, and don't sell them. See [LICENSE-HACKS.md](./LICENSE-HACKS.md).
+- **Parts made by others** (BizHawk, the SPC player, the built-in fan patches) keep their own licenses: see
+  [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
+
+Lufia & the Fortress of Doom and Lufia II: Rise of the Sinistrals are (c) Taito / Neverland / Square Enix. Lufia Forge
+is an unofficial fan tool, not connected to them, and contains no game data.
 
 ---
 
