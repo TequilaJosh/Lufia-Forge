@@ -557,6 +557,11 @@
                                 <Button Content="✔ Done" Style="{StaticResource LufiaButtonGold}" Command="{Binding PathDoneCommand}" Margin="0,0,6,0" Padding="10,2"
                                         ToolTip="Save the path to the map and add the step (or point the step at it)"/>
                                 <Button Content="↶ Take back the last place" Style="{StaticResource LufiaButton}" Command="{Binding PathUndoCornerCommand}" Margin="0,0,6,0" Padding="8,2"/>
+                                <Button Content="📍 Set the start…" Style="{StaticResource LufiaButton}" Command="{Binding PathPickStartCommand}" Margin="0,0,6,0" Padding="8,2"
+                                        ToolTip="Click a tile next: the character gets put there first, then walks the path from there (wherever it stood before)"/>
+                                <Button Content="Start where it stands" Style="{StaticResource LufiaButton}" Command="{Binding PathClearStartCommand}" Margin="0,0,6,0" Padding="8,2"
+                                        Visibility="{Binding PathHasStart, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        ToolTip="No start of its own: the character walks from wherever it is standing"/>
                                 <Button Content="✕ Cancel" Style="{StaticResource LufiaButton}" Command="{Binding PathCancelCommand}" Padding="8,2"/>
                             </WrapPanel>
                         </StackPanel>

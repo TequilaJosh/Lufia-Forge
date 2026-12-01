@@ -27,6 +27,8 @@ public static class L2Paths
     // (-1 = however it last walked), a wait in frames before it sets off, and how the camera and the event go along
     public sealed class Plan
     {
+        // where the walker gets put before it sets off (18 x y first), or null = it walks from wherever it stands
+        public (int X, int Y)? Start { get; set; }
         public List<(int X, int Y)> Corners { get; init; } = new();
         public int Speed { get; set; } = NormalSpeed;
         public int FaceAtEnd { get; set; } = -1;
@@ -143,10 +145,15 @@ public static class L2Paths
         return block + size <= rom.Length ? Read(rom.ReadBytes(block, size)) : new();
     }
 
-    // the walk program of a plan: speed, a wait, the places in turn, a turn at the end, end
+    // the start a walk program puts its walker on first (18 x y as its first command), or null
+    public static (int X, int Y)? StartOf(byte[] program) =>
+        program.Length >= 3 && program[0] == 0x18 ? (program[1], program[2]) : null;
+
+    // the walk program of a plan: the start, speed, a wait, the places in turn, a turn at the end, end
     public static byte[] Build(Plan plan)
     {
         var program = new List<byte>();
+        if (plan.Start is { } start) { program.Add(0x18); program.Add((byte)start.X); program.Add((byte)start.Y); }
         int speed = SafeSpeed(plan.Speed);
         if (speed != NormalSpeed) { program.Add(0x0C); program.Add((byte)speed); }
         if (plan.WaitFirst > 0) { program.Add(0x1B); program.Add((byte)Math.Min(255, plan.WaitFirst)); }
@@ -173,6 +180,7 @@ public static class L2Paths
             if (plan.FaceAtEnd >= 0) return null;   // a turn in the middle
             switch (op)
             {
+                case 0x18 when p == 0 && program.Length >= 3: x = program[1]; y = program[2]; plan.Start = (x, y); break;
                 case 0x0C when p + 1 < program.Length && !started: plan.Speed = program[p + 1]; break;
                 case 0x1B when p + 1 < program.Length && !started && plan.WaitFirst == 0: plan.WaitFirst = program[p + 1]; break;
                 case 0x12 when p + 2 < program.Length: x = program[p + 1]; y = program[p + 2]; plan.Corners.Add((x, y)); started = true; lastStep = -1; p += 3; continue;

@@ -2220,9 +2220,21 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             string prefix = _picked >= 0 ? name + " " : "";
             list.Add(new L2StageAction(groupName, $"🚶 {prefix}walk{(_picked >= 0 ? "s" : "")} here", () => AddWalk(actor.Id, x, y)));
             list.Add(new L2StageAction(groupName, $"🛤 {prefix}walk{(_picked >= 0 ? "s" : "")} a path, first to here (then click more places)", () => StartPath(actor.Id, x, y)));
+            list.Add(new L2StageAction(groupName, $"🛤 {prefix}walk{(_picked >= 0 ? "s" : "")} a path starting here (put here first, then click the places)", () => StartPathHere(actor.Id, x, y)));
             list.Add(new L2StageAction(groupName, $"✨ {prefix}appear{(_picked >= 0 ? "s" : "")} here", () => AddPlace(actor.Id, x, y)));
             list.Add(new L2StageAction(groupName, $"👀 {prefix}turn{(_picked >= 0 ? "s" : "")} to face this tile", () => AddFace(actor.Id, x, y)));
             if (actor.Visible) list.Add(new L2StageAction(groupName, $"💨 {prefix}leave{(_picked >= 0 ? "s" : "")}", () => Insert(-1, new L2Step { Bytes = new byte[] { 0x2E, (byte)actor.Id } })));
+        }
+        // the map's characters the stage has no place for at this point: they can still start a path or appear here
+        if (_picked < 0)
+        {
+            var listed = who.Select(a => a.Id).ToHashSet();
+            foreach (int id in _who.Keys.Concat(state.Actors.Keys).Where(id => id >= 0x50 && !listed.Contains(id)).Distinct().OrderBy(id => id))
+            {
+                string name = L2EventCommands.Cap(Name(id));
+                list.Add(new L2StageAction("Characters not on the stage", $"🛤 {name} walks a path starting here", () => StartPathHere(id, x, y)));
+                list.Add(new L2StageAction("Characters not on the stage", $"✨ {name} appears here", () => AddPlace(id, x, y)));
+            }
         }
         list.Add(new L2StageAction("", "🎥 Camera jumps here", () => Insert(-1, new L2Step { Bytes = new byte[] { 0x3A, (byte)x, (byte)y } })));
         list.Add(new L2StageAction("", "🎥 Camera scrolls here", () => Insert(-1, new L2Step { Bytes = new byte[] { 0xC4, (byte)x, (byte)y } }, new L2Step { Bytes = new byte[] { 0x41, 0x00, 0xFF } })));

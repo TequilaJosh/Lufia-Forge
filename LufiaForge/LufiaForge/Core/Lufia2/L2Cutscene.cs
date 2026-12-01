@@ -761,6 +761,8 @@ public static class L2Cutscene
             {
                 var actor = A(bytes[2]);
                 if (!stageMap.Paths.TryGetValue(bytes[1], out var path)) { state.Caption = $"{name(bytes[2])} walks path {bytes[1]} (the map has no such path)"; break; }
+                // a path with its own start (18 x y first) puts the walker there, so it's on the map from then on
+                if (!actor.Placed && L2Paths.StartOf(path.Program) is { } set) { actor.X = set.X; actor.Y = set.Y; }
                 if (!actor.Placed) { state.Caption = $"{name(bytes[2])} walks path {bytes[1]} (but isn't on the map)"; break; }
                 var (px, py, pd, tiles, frames) = L2Paths.Play(path.Program, actor.X, actor.Y, actor.Dir);
                 // a step whose way is blocked waits in the game until it's free. a wall never frees up, so the walk hangs there
