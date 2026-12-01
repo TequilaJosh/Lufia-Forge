@@ -110,6 +110,9 @@ Title="{Binding WindowTitle}"
             </MenuItem>
 
             <MenuItem Header="_Help" Foreground="{StaticResource TextPrimaryBrush}">
+                <MenuItem Header="Help Guide" InputGestureText="F1" Click="HelpGuideMenuItem_Click" Foreground="Black"
+                          ToolTip="How every page of Lufia Forge works, with pictures. F1 opens it on the page you're on"/>
+                <Separator/>
                 <MenuItem Header="Check for Updates..." Click="CheckUpdatesMenuItem_Click" Foreground="Black"/>
                 <MenuItem Header="About &amp; Thanks" Click="AboutMenuItem_Click" Foreground="Black"/>
             </MenuItem>
@@ -191,7 +194,7 @@ Title="{Binding WindowTitle}"
         <Rectangle Grid.Row="2" Height="2" Fill="{StaticResource GoldAccentBrush}"/>
 
         <!-- main content, the tabs -->
-        <TabControl Grid.Row="3"
+        <TabControl Grid.Row="3" x:Name="MainTabs"
                     Style="{StaticResource LufiaTabControl}"
                     SelectedIndex="{Binding SelectedTabIndex}"
                     Background="Transparent">
@@ -281,7 +284,7 @@ Title="{Binding WindowTitle}"
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="900">
                     <TextBlock Text="⚔" FontSize="40" Foreground="{StaticResource GoldBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="Welcome to Lufia Forge" Style="{StaticResource LufiaLabelGold}" FontSize="24" HorizontalAlignment="Center" Margin="0,4,0,6"/>
-                    <TextBlock Text="An editor for Lufia &amp; the Fortress of Doom (USA). Start a project from your ROM: your changes are kept in the project and saved every 5 minutes, and the ROM you pick is never changed."
+                    <TextBlock Text="An editor for Lufia &amp; the Fortress of Doom and Lufia II: Rise of the Sinistrals (USA). Start a project from your ROM: your changes are kept in the project and saved every 5 minutes, and the ROM you pick is never changed."
                                Style="{StaticResource LufiaLabel}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="620" HorizontalAlignment="Center"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,6">
                         <Button Content="✨  New project from a ROM…" Style="{StaticResource LufiaButtonGold}" FontSize="15" Padding="22,10" Margin="0,0,10,0"
@@ -337,6 +340,10 @@ Title="{Binding WindowTitle}"
                     </TextBlock>
                     <TextBlock Text="Tip: Edit &gt; Undo (Ctrl+Z) takes back any change, in any tab; Edit &gt; History jumps back several at once."
                                Style="{StaticResource LufiaLabel}" HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{StaticResource TextDisabledBrush}"/>
+                    <TextBlock HorizontalAlignment="Center" Margin="0,6,0,0" Style="{StaticResource LufiaLabel}">
+                        <Hyperlink Click="HelpGuideMenuItem_Click" Foreground="{StaticResource GoldLightBrush}">Open the help guide</Hyperlink>
+                        <Run Text="  (F1 on any page opens the guide on that page)" Foreground="{StaticResource TextDisabledBrush}"/>
+                    </TextBlock>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

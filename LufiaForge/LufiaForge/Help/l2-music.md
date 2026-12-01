@@ -1,0 +1,50 @@
+# Music (Lufia II)
+
+The Music page lists Lufia II's songs. You can listen to them as the game plays them, save them as WAV, export and import them as MIDI, and change their notes on a piano roll.
+
+![The Music page with the first song selected](images/l2-music.png)
+
+## The song list
+
+The **Song list** on the left shows the songs `00` to `3E` by number (hex) and name. Pick one and the right side shows it on two tabs: **Song** and **Notes**.
+
+Which song a map plays is not set here: the map's events do it, with the "Set the map's music" command (usually in the map's start-up script), and a cutscene can play a song for a moment with "Play a song now". See [Events](l2-events).
+
+## Song tab
+
+### LISTEN
+
+- **Play** plays the song with the game's own sound driver on an emulated sound chip, so it sounds as in the game. **Stop** stops it.
+- **Save as WAV...** saves 90 seconds of the song as the game sounds.
+
+### MIDI
+
+- **Export MIDI...** saves the song as a MIDI file, one track per channel. Each instrument gets a General MIDI program near its sample, drums go on MIDI channel 10, and the loop is marked. A MIDI player only gives an idea of the song, as MIDI can't hold the game's own instruments; Save as WAV keeps the real sound.
+- **Import MIDI...** puts a MIDI file in place of the song shown. Lufia Forge tells you how big it is and lists any warnings, and asks before it replaces the song. It is written at once (Edit > Undo takes it back), and the ROM grows if the song needs more room.
+
+### SONG
+
+Facts about the song: its internal name, its size out of the 5,120 bytes the sound driver has room for, its tempo, how many channels play notes (and how many are drums), the samples it loads of its own, and whether it repeats forever or plays once.
+
+> Note: A song can be at most 5,120 bytes. A MIDI import or note edit that makes it bigger can't be written.
+
+## Notes tab
+
+The Notes tab is a piano roll of the song, the same one Lufia 1's music editor has.
+
+![The Notes tab: the song on a piano roll](images/l2-music-notes.png)
+
+- **Channel**: pick the channel to edit. **Drums** makes it a drum channel, where each note picks a drum sound instead of a pitch.
+- **Play** plays the edited song from the start, **From cursor** from the blue cursor (Space), **Stop** stops.
+- **Snap**, **New note** (the length of a clicked note), **Velocity** (loudness of new notes, 1-127) and **Tempo** (the game's tempo number, 1-255: smaller is faster).
+- **Undo**, **Redo** and **Reload** (throw away the changes and read the song from the ROM again).
+- **SELECTED NOTES**: **Pitch**, **Start**, **Length** and **Velocity** of the picked notes, the up and down buttons (a semitone or an octave), **Quantize**, **Copy**, **Paste** and **Delete**.
+- **INSTRUMENT, VOLUME, PAN**: the channel's instrument, volume and pan changes, with **Add at cursor**, **Update** and **Remove**. The channel plays each note with the last instrument set before it.
+- **LOOP**: **Loop from cursor**, **Jump back at cursor**, **Stop at cursor** (the song ends there instead of repeating) and **Same loop for every channel**.
+- **Hear notes when clicked** and **Follow the playhead**.
+
+On the roll: click to add a note (drag right to make it longer), drag a note to move it or its right edge to resize it, right-click to delete. Shift + drag selects a box, Ctrl + click adds to the selection. Click the ruler to move the cursor and drag the green and red flags to move the loop. The mouse wheel scrolls (Shift sideways, Ctrl zooms). Click a piano key to hear it.
+
+Edited notes are written to the ROM when you pick another song, switch to another page or save the project. If they can't be written (the song got too big), they stay in the note editor on their own song so you can make it fit, or **Reload** to drop them.
+
+The status line under the tabs says what happened last.

@@ -18,7 +18,7 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="LUFIA FORGE" Foreground="{StaticResource GoldBrush}" FontSize="22" FontWeight="Bold"/>
             <TextBlock x:Name="VersionText" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
-            <TextBlock Text="A ROM hacking toolkit for Lufia &amp; The Fortress of Doom (SNES, US): maps, events, cutscenes, text, music, graphics, game data and patches."
+            <TextBlock Text="A ROM hacking toolkit for Lufia &amp; The Fortress of Doom and Lufia II: Rise of the Sinistrals (SNES, US): maps, events, cutscenes, text, music, graphics, game data and patches."
                        Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
         </StackPanel>
 

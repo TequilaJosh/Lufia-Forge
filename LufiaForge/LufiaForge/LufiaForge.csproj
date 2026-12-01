@@ -33,6 +33,8 @@
     <EmbeddedResource Include="Fixes\*.bin" LogicalName="Fixes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Translations\*.json" LogicalName="Translations.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Data\*.json" LogicalName="Data.%(Filename)%(Extension)" />
+    <!-- the help guide (Help > Help Guide, F1): pages and pictures next to the exe -->
+    <None Update="Help\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Patches\*.txt" Link="licenses\patches\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\native\spc\LICENSE-LGPL-2.1.txt" Link="licenses\lufia_spc-LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

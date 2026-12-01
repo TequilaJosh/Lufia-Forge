@@ -1,4 +1,5 @@
 using LufiaForge.Core;
+using LufiaForge.Modules.Common;
 using LufiaForge.Modules.Disassembler;
 using LufiaForge.Modules.GameData;
 using LufiaForge.Modules.MapEditor;
@@ -28,6 +29,8 @@ public partial class MainWindow : Window
             if (e.Handled || System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Alt)) return;
             bool ctrl = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control);
             bool shift = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift);
+            // f1 = the help guide on the page you're on
+            if (e.Key == System.Windows.Input.Key.F1 && !ctrl && !shift) { HelpWindow.ShowTopic(this, CurrentHelpTopic()); e.Handled = true; return; }
             if (!ctrl) return;
             // project keys work everywhere, also while typing
             System.Windows.Input.ICommand? project = e.Key switch
@@ -234,4 +237,44 @@ public partial class MainWindow : Window
 
     private void AboutMenuItem_Click(object sender, RoutedEventArgs e) =>
         new AboutWindow { Owner = this }.ShowDialog();
+
+    private void HelpGuideMenuItem_Click(object sender, RoutedEventArgs e) => HelpWindow.ShowTopic(this, CurrentHelpTopic());
+
+    // the help page of what's on screen: the page picked on the left of a game tab, or the tool tab
+    private static readonly Dictionary<string, string> Lufia2Help = new()
+    {
+        ["Overview"] = "l2-overview", ["Maps"] = "l2-maps", ["Worlds"] = "l2-worlds", ["Text"] = "l2-text", ["Events"] = "l2-events",
+        ["Cutscenes"] = "l2-cutscenes", ["Game start"] = "l2-game-start", ["Treasure"] = "l2-treasure", ["Exits"] = "l2-exits",
+        ["Music"] = "l2-music", ["Monsters"] = "l2-monsters", ["Monster attacks"] = "l2-monster-attacks", ["Encounters"] = "l2-encounters",
+        ["Items"] = "l2-items", ["Spells"] = "l2-spells", ["IP attacks"] = "l2-ip-attacks", ["Animations"] = "l2-animations",
+        ["Shops"] = "l2-shops", ["Characters"] = "l2-characters", ["Capsule monsters"] = "l2-capsules", ["Graphics"] = "l2-graphics",
+        ["Credits"] = "l2-credits", ["Randomizer"] = "l2-randomizer", ["Settings"] = "l2-settings",
+    };
+    private static readonly Dictionary<string, string> Lufia1Help = new()
+    {
+        ["Map Editor"] = "l1-maps", ["Events"] = "l1-events", ["Cutscenes"] = "l1-cutscenes", ["Text"] = "l1-text",
+        ["Characters"] = "l1-characters", ["Character Magic"] = "l1-magic", ["Growth & EXP"] = "l1-growth", ["Sprites"] = "l1-sprites",
+        ["Prologue Items"] = "l1-prologue-items", ["Items"] = "l1-items", ["Shops"] = "l1-shops", ["Spells"] = "l1-spells",
+        ["Monsters"] = "l1-monsters", ["Encounters"] = "l1-encounters", ["Backgrounds"] = "l1-backgrounds", ["Music"] = "l1-music",
+        ["Title screen"] = "l1-title", ["Credits"] = "l1-credits", ["Palettes"] = "l1-palettes", ["Graphics"] = "l1-graphics",
+        ["Settings & patches"] = "l1-settings",
+    };
+
+    public static string? HelpTopicFor(bool lufia2, string pageHeader) =>
+        (lufia2 ? Lufia2Help : Lufia1Help).TryGetValue(pageHeader, out var id) ? id : null;
+
+    public string? CurrentHelpTopic()
+    {
+        var vm = (MainViewModel)DataContext;
+        if (vm.ShowWelcome || MainTabs.SelectedItem is not TabItem tab) return "start";
+        string? Page(System.Windows.Controls.TabControl pages, bool lufia2) =>
+            (pages.SelectedItem as TabItem)?.Header?.ToString() is { } header ? HelpTopicFor(lufia2, header) : null;
+        if (tab == Lufia2Tab) return Page(Lufia2View.Pages, true) ?? "l2-overview";
+        if (tab == GameDataTab) return Page(GameDataView.Pages, false) ?? "start";
+        if (tab == PatchTab) return "patch-manager";
+        if (tab == MemoryTab) return "memory-monitor";
+        if (tab == DisasmTab) return "disassembler";
+        if (tab == RomInfoTab) return "rom-info";
+        return "start";
+    }
 }
