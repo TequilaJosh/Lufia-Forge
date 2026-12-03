@@ -288,9 +288,10 @@ public static partial class L2Randomizer
     public const int ForeignMaxSize = 0x3000 - 0x2022;
 
     // the victory fanfare (KACHI): songs from other games give it one too (it plays until the results are read)
-    private const int VictorySong = 0x1D;
+    public const int VictorySong = 0x1D;
     // the battles' songs and the victory fanfare: no name banner for them
     private static readonly int[] BattleSongs = { 0x18, 0x19, 0x1B, 0x1C, 0x1D };
+    public static bool IsBattleSong(int slot) => BattleSongs.Contains(slot);
     // the victory song unpacks at the end of a battle, while the battle's own tilemaps sit in the unpack buffer
     // ($7E:2000-): a song bigger than the game's own fanfare (0x366 bytes) broke the battle's background in the
     // results (checked in the game 2026-12-01). so the fanfare is the start of a song, as many bars as fit

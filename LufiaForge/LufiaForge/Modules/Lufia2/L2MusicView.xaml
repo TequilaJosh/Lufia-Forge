@@ -53,6 +53,31 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Songs from other games" Style="{StaticResource LufiaTabItem}">
+                <DockPanel Margin="4,12,12,4">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="637 fan arrangements of other games' music come with Lufia Forge. Pick the song on the left that one of them should replace, then pick one here: Listen plays it the way it would sound there (with Lufia II's own instruments), Put it in writes it into that song. The victory fanfare only has room for a song's first bars."/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="Search" Style="{StaticResource GdHint}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox Text="{Binding LibrarySearch, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource GdText}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="260"
+                                 ToolTip="Words from the title, the game, the composer or the arranger"/>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding LibraryInfo}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="▶ Listen" Style="{StaticResource LufiaButton}" Command="{Binding LibraryListenCommand}" Margin="0,0,8,0" IsEnabled="{Binding LibraryReady}"
+                                    ToolTip="Plays it as the song picked on the left would (its instruments and echo), on the game's own sound driver. Nothing is written."/>
+                            <Button Content="■ Stop" Style="{StaticResource LufiaButton}" Command="{Binding LibraryStopCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Put it in the song picked" Style="{StaticResource LufiaButtonGold}" Command="{Binding LibraryUseCommand}" Margin="0,0,12,0" IsEnabled="{Binding LibraryReady}"
+                                    ToolTip="Replaces the song picked on the left with this one (checked on the game's sound driver first). Edit, Undo takes it back."/>
+                            <CheckBox Content="Show its name when it starts" IsChecked="{Binding LibraryBanner}" Style="{StaticResource GdCheck}" VerticalAlignment="Center"
+                                      ToolTip="Its name and game show at the top of the screen for 3 seconds when it starts in a town or dungeon (not in battles or on the world map)."/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding LibraryStatus}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Library}" SelectedItem="{Binding LibrarySelected}" DisplayMemberPath="Text" Style="{StaticResource GdRecordList}"/>
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Notes" Style="{StaticResource LufiaTabItem}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="4,4,4,2"/>

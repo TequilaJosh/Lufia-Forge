@@ -6,7 +6,7 @@ The Music page lists Lufia II's songs. You can listen to them as the game plays 
 
 ## The song list
 
-The **Song list** on the left shows the songs `00` to `3E` by number (hex) and name. Pick one and the right side shows it on two tabs: **Song** and **Notes**.
+The **Song list** on the left shows the songs `00` to `3E` by number (hex) and name. Pick one and the right side shows it on three tabs: **Song**, **Songs from other games** and **Notes**.
 
 Which song a map plays is not set here: the map's events do it, with the "Set the map's music" command (usually in the map's start-up script), and a cutscene can play a song for a moment with "Play a song now". See [Events](l2-events).
 
@@ -27,6 +27,21 @@ Which song a map plays is not set here: the map's events do it, with the "Set th
 Facts about the song: its internal name, its size out of the 5,120 bytes the sound driver has room for, its tempo, how many channels play notes (and how many are drums), the samples it loads of its own, and whether it repeats forever or plays once.
 
 > Note: A song can be at most 5,120 bytes. A MIDI import or note edit that makes it bigger can't be written.
+
+## Songs from other games tab
+
+637 fan arrangements of other games' music come with Lufia Forge (the same songs the [Randomizer](l2-randomizer)'s **Songs from other games** uses). Any of them can go into your game in place of one of its songs.
+
+1. Pick the song to replace in the **Song list** on the left.
+2. Type in **Search** to find a song by its title, game, composer or arranger, and pick it. The line under the list names its game, composer and arranger.
+3. **Listen** plays it the way it would sound in that song, with Lufia II's own instruments on the game's sound driver. Nothing is written yet. **Stop** stops it.
+4. **Put it in the song picked** replaces the song after asking. The song is played through on the game's sound driver first, so one that would stop the music isn't written. Edit > Undo takes it back.
+
+With **Show its name when it starts** ticked, the song's name and game show at the top of the screen for 3 seconds when it starts in a town or dungeon (not in battles or on the world map).
+
+> Note: The victory fanfare (song `1D`) only has room for a song's first bars, so only those go in, repeating. A song bigger than about 4 KB, even with its quietest channels left out, can't go in: it would write over the screen's text in the game.
+
+> Tip: The songs are fans' arrangements of other games' music. Credit the arranger (named under the list) when you share your hack, and share it only as a patch. See `LICENSE-HACKS.md` (in Lufia Forge's folder).
 
 ## Notes tab
 

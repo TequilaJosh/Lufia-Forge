@@ -34,7 +34,7 @@ public partial class L2MusicPage : L2Page, ISongEditorHost, IPendingEdits
         _playhead.Tick += (_, _) => UpdatePlayhead();
     }
 
-    protected override void OnListRead() => Main?.Register(this);
+    protected override void OnListRead() { Main?.Register(this); LoadLibrary(); }
 
     protected override IEnumerable<string> ReadNames()
     {
