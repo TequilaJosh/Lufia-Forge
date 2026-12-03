@@ -60,13 +60,13 @@ public static partial class L2Randomizer
         rng.Shuffle(said);
 
         int given = 0;
-        var lines = new List<string>();
+        var lines = new List<(string Place, string Hint)>();
         // the same hint once in the whole game, a thing once per map (while there's something else to say)
         var used = new HashSet<string>();
         foreach (var map in talkers.Select(t => t.Map).Distinct())
         {
             var scripts = new Dictionary<L2EventBlocks.Entry, L2EventScript>();
-            var mapLines = new List<string>();
+            var mapLines = new List<(string Place, string Hint)>();
             var here = new HashSet<HintTarget>();
             int block = L2Events.Block(rom, map);
             for (int i = 0; i < talkers.Count; i++)
@@ -89,7 +89,7 @@ public static partial class L2Randomizer
                 script.Steps.Clear();
                 script.Steps.AddRange(Says(hint, ends: true));
                 foreach (var e in talkers[i].Entries) scripts[e] = script;
-                mapLines.Add($"  {PlaceName(rom, map)}: {hint}");
+                mapLines.Add((PlaceName(rom, map), hint));
             }
             try
             {
@@ -101,8 +101,7 @@ public static partial class L2Randomizer
         }
         if (given == 0) throw new InvalidOperationException("no map took the hints.");
         report.Summary.Add($"Hints: {given} townspeople tell where the keys, tools, heroes and capsule monsters are (most of the time not in so many words).");
-        report.Spoiler.Add("Hints:");
-        report.Spoiler.AddRange(lines);
+        foreach (var (place, hint) in lines) report.Add(L2RandomizerReport.Hints, place, hint);
     }
 
     // what a hint can be about: what the guardians give

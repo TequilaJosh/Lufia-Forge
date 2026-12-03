@@ -69,11 +69,12 @@ public static partial class L2StatusPatch
 
     public static bool IsOriginal(RomBuffer rom) => Patch.IsOriginal(rom);
 
-    private static HookPatch? _v1, _v2, _v3, _v4;
+    private static HookPatch? _v1, _v2, _v3, _v4, _v5;
     private static HookPatch V1 => _v1 ??= new(SitesV1, CodeV1);
     private static HookPatch V2 => _v2 ??= new(SitesV2, CodeV2);
     private static HookPatch V3 => _v3 ??= new(SitesV3, CodeV3);
     private static HookPatch V4 => _v4 ??= new(SitesV4, CodeV4);
+    private static HookPatch V5 => _v5 ??= new(SitesV5, CodeV5);
 
     // file offset of the data after the code (the monsters' starting statuses, the resistance records, the element
     // table's address), for the newest version or the second. -1 if neither is in
@@ -81,6 +82,8 @@ public static partial class L2StatusPatch
     {
         int at = Patch.AppliedAt(rom, L2Rom.SnesToFile);
         if (at >= 0) return at + Patch.Code.Bytes.Length;
+        at = V5.AppliedAt(rom, L2Rom.SnesToFile);
+        if (at >= 0) return at + CodeV5.Bytes.Length;
         at = V4.AppliedAt(rom, L2Rom.SnesToFile);
         if (at >= 0) return at + CodeV4.Bytes.Length;
         at = V3.AppliedAt(rom, L2Rom.SnesToFile);
@@ -95,11 +98,16 @@ public static partial class L2StatusPatch
     // true if the rom has an older version (Apply upgrades it)
     public static bool IsOldVersion(RomBuffer rom) =>
         !IsApplied(rom) && (V1.AppliedAt(rom, L2Rom.SnesToFile) >= 0 || V2.AppliedAt(rom, L2Rom.SnesToFile) >= 0 ||
-                            V3.AppliedAt(rom, L2Rom.SnesToFile) >= 0 || V4.AppliedAt(rom, L2Rom.SnesToFile) >= 0);
+                            V3.AppliedAt(rom, L2Rom.SnesToFile) >= 0 || V4.AppliedAt(rom, L2Rom.SnesToFile) >= 0 ||
+                            V5.AppliedAt(rom, L2Rom.SnesToFile) >= 0);
 
     // the 4th version (0.4.0-beta.28) is in: its Bounce and focus messages need the 5th (opening a project upgrades
     // it and keeps all its data)
     public static bool HasFourthVersion(RomBuffer rom) => !IsApplied(rom) && V4.AppliedAt(rom, L2Rom.SnesToFile) >= 0;
+
+    // the 5th version (up to 0.4.0-beta.33) is in: leaving a resistance page of the STATUS screen left its text under the
+    // next page. opening a project upgrades it to the 6th and keeps all its data
+    public static bool HasFifthVersion(RomBuffer rom) => !IsApplied(rom) && V5.AppliedAt(rom, L2Rom.SnesToFile) >= 0;
 
     public static void Apply(RomBuffer rom) =>
         // all or nothing: an older version's code comes out first, and moving the game's weaknesses saves scripts that
@@ -110,7 +118,14 @@ public static partial class L2StatusPatch
     {
         if (IsApplied(rom)) return;
         byte[]? starts = null, elemPtr = null, all = null;
-        if (V4.AppliedAt(rom, L2Rom.SnesToFile) is var v4 and >= 0)
+        if (V5.AppliedAt(rom, L2Rom.SnesToFile) is var v5 and >= 0)
+        {
+            // the fifth version: the same data, all of it kept (only the STATUS screen's page change was fixed)
+            all = rom.ReadBytes(v5 + CodeV5.Bytes.Length, DataSize);
+            elemPtr = all.AsSpan(MonsterTableSize + ResistTableSize, 4).ToArray();
+            V5.Restore(rom);
+        }
+        else if (V4.AppliedAt(rom, L2Rom.SnesToFile) is var v4 and >= 0)
         {
             // the fourth version (0.4.0-beta.28): the same data, all of it kept (only its messages changed)
             all = rom.ReadBytes(v4 + CodeV4.Bytes.Length, DataSize);
@@ -182,7 +197,8 @@ public static partial class L2StatusPatch
     // file offset of this version's own data (the 4th version's tables), or -1 if it isn't in
     private static int NewDataAt(RomBuffer rom) =>
         Patch.AppliedAt(rom, L2Rom.SnesToFile) is var at and >= 0 ? at + Patch.Code.Bytes.Length :
-        V4.AppliedAt(rom, L2Rom.SnesToFile) is var v4At and >= 0 ? v4At + CodeV4.Bytes.Length : -1;   // the 4th: the same tables
+        V5.AppliedAt(rom, L2Rom.SnesToFile) is var v5At and >= 0 ? v5At + CodeV5.Bytes.Length :
+        V4.AppliedAt(rom, L2Rom.SnesToFile) is var v4At and >= 0 ? v4At + CodeV4.Bytes.Length : -1;   // the 4th and 5th: the same tables
 
     // the game's statuses (bits as in the status byte: Bounce, Mirror) the monster has from the moment it's in a battle
     public static int MonsterGameStart(RomBuffer rom, int monster) =>

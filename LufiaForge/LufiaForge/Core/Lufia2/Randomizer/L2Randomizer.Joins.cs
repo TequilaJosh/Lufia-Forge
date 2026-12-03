@@ -40,7 +40,7 @@ public static partial class L2Randomizer
 
         report.Summary.Add($"Heroes join in a random order: the game starts with {L2Rom.Heroes[lead]}, and each hero joins in another's place (the texts still say the old names).");
         for (int place = 0; place < 7; place++)
-            report.Spoiler.Add(place == 0 ? $"Starting hero (Maxim's place): {L2Rom.Heroes[order[0]]}" : $"{L2Rom.Heroes[place]}'s place: {L2Rom.Heroes[order[place]]}");
+            report.Add(L2RandomizerReport.Heroes, "Who joins where", place == 0 ? "Maxim's place (the start)" : $"{L2Rom.Heroes[place]}'s place", L2Rom.Heroes[order[place]]);
         if (changed == 0) report.Skipped.Add("Hero order: no step names a hero (the project's events are its own)");
     }
 

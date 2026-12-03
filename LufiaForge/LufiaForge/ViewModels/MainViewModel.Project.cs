@@ -357,6 +357,30 @@ public partial class MainViewModel
             }
             catch (Exception ex) { _openNote += " The Bounce and focus battle messages couldn't be fixed: " + ex.Message; }
         }
+        if (rom.IsLufia2 && Core.Lufia2.L2StatusPatch.HasFifthVersion(rom))
+        {
+            try
+            {
+                Core.Lufia2.L2StatusPatch.Apply(rom);
+                NotifyRomModified("Lufia II: new statuses updated: the STATUS screen's resistance pages no longer stay under the next page");
+                OnPropertyChanged(nameof(RomBuffer));
+                _openNote += " The STATUS screen's resistance pages were fixed: going to the next hero left their text under the new page (Edit, Undo takes it back).";
+            }
+            catch (Exception ex) { _openNote += " The STATUS screen's resistance pages couldn't be fixed: " + ex.Message; }
+        }
+        // camera steps that scroll "at once": the game leaves old map rows on the screen (Artemis' map 98)
+        if (rom.IsLufia2 && SafeCount(() => Core.Lufia2.L2EventFixes.InstantCameras(rom).Count) > 0)
+        {
+            try
+            {
+                var maps = Core.Lufia2.L2EventFixes.FixInstantCameras(rom);
+                string which = maps.Count > 8 ? $"{maps.Count} maps" : (maps.Count > 1 ? "maps " : "map ") + string.Join(", ", maps.Select(m => m.ToString("X2")));
+                NotifyRomModified($"Lufia II: camera steps that scrolled \"at once\" now scroll at speed 4 ({which})");
+                OnPropertyChanged(nameof(RomBuffer));
+                _openNote += $" Camera steps that scrolled \"at once\" on {which} now scroll at speed 4: at once, the game leaves old rows of the map on the screen (Edit, Undo takes it back).";
+            }
+            catch (Exception ex) { _openNote += " Camera steps that scroll \"at once\" couldn't be fixed: " + ex.Message; }
+        }
         if (rom.IsLufia2 && SafeCount(() => Core.Lufia2.L2PuzzleBlock.OutOfReach(rom).Count) > 0)
         {
             List<int> moved; string? problem;

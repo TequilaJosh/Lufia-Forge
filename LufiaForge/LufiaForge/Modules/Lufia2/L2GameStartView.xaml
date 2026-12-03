@@ -38,6 +38,8 @@
                     </StackPanel>
                     <TextBlock Text="More story flags on (hex, for the story so far; empty: none)" Style="{StaticResource GdFieldLabel}" Margin="0,8,0,0"/>
                     <TextBox Style="{StaticResource GdText}" Text="{Binding OtherFlags, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas"/>
+                    <CheckBox Content="Skip the opening and the title at power on (quicker to try)" IsChecked="{Binding SkipTitle}" Style="{StaticResource GdCheck}" Margin="0,8,0,0"
+                              ToolTip="Ticked: turning the game on goes straight into the new game (no title screen, so no Continue: untick it before you share the game). Unticked: the opening and the title as in the game, and New game starts here. Either way a new game after a game over starts here too."/>
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <Button Content="Set the start" Style="{StaticResource LufiaButtonGold}" Padding="14,4" Command="{Binding SetStartCommand}"
                                 ToolTip="A new game starts here: the cutscene plays at once (a talk cutscene when you talk)"/>

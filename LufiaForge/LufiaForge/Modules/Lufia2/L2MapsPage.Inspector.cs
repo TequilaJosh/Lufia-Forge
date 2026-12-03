@@ -300,7 +300,13 @@ public partial class L2MapsPage
                 }
                 case SelKind.Point:
                     SelectionTitle = $"Preset point {b[0]}";
-                    SelectionDetails = "Scenes put the party (Go to another map) or characters (Put a character on a point) here.";
+                {
+                    // what uses it, from the ROM as written (this map's unwritten changes aren't in yet)
+                    string uses = "";
+                    try { uses = L2PointUses.Line(L2PointUses.Of(_rom, _edit.MapId), b[0]); } catch (Exception) { }
+                    SelectionDetails = "Scenes put the party (Go to another map) or characters (Put a character on a point) here. " +
+                                       (uses.Length > 0 ? "Used by: " + uses + "." : "Nothing uses it yet.");
+                }
                     PointX = b[1]; PointY = b[2];
                     break;
                 case SelKind.Treasure:

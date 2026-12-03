@@ -73,10 +73,15 @@ public sealed class L2RandomizerOptions
     public int GoldTimes { get; set; } = 1;
     // no battles on the world map
     public bool NoWorldBattles { get; set; }
-    // the songs: as they are, swapped within their kind, all mixed
+    // the songs: as they are, swapped within their kind, all mixed, songs from other games (MusicFolder)
     public MusicMode Music { get; set; }
     // monsters look like other monsters in battle
     public bool MonsterSprites { get; set; }
+    // monsters get pictures from other games (SpritesFolder); wins over MonsterSprites
+    public bool MonsterPictures { get; set; }
+    // the folders of songs (.mml) and monster pictures (.png) from other games that come with lufia forge
+    public string MusicFolder { get; set; } = "";
+    public string SpritesFolder { get; set; } = "";
     // the heroes' looks on the map
     public HeroLookMode HeroLooks { get; set; }
     // armor and jewelry that cast attack spells when used in battle (and may break)
@@ -91,21 +96,6 @@ public enum FieldMonsterMode { AsTheyAre, Shuffled, Chase, Ambush, RunAway }
 
 // the sinistrals' theme (as the game has it), the last battle's, the bosses'
 public enum FinalSong { Sinistrals, LastBattle, Boss }
-
-public sealed class L2RandomizerReport
-{
-    public string Seed { get; init; } = "";
-    public List<string> Summary { get; } = new();
-    public List<string> Spoiler { get; } = new();
-    public List<string> Skipped { get; } = new();
-    // the bingo card, when one was asked for
-    public string? Bingo { get; set; }
-
-    public string Text() =>
-        $"Lufia Forge randomizer, seed {Seed}\r\n\r\n" + string.Join("\r\n", Summary) +
-        (Skipped.Count > 0 ? "\r\n\r\nLeft as they were:\r\n" + string.Join("\r\n", Skipped) : "") +
-        "\r\n\r\n" + string.Join("\r\n", Spoiler) + "\r\n";
-}
 
 public static partial class L2Randomizer
 {
@@ -165,7 +155,7 @@ public static partial class L2Randomizer
     {
         if (!rom.IsLufia2) throw new InvalidOperationException("The randomizer is for Lufia II.");
         if (string.IsNullOrWhiteSpace(options.Seed)) options.Seed = NewSeed();
-        var report = new L2RandomizerReport { Seed = options.Seed };
+        var report = new L2RandomizerReport { Seed = options.Seed, Randomness = options.Randomness, Settings = L2RandomizerReport.SettingsText(options) };
         double r = Math.Clamp(options.Randomness, 0, 1);
         // the new statuses go in first when the project doesn't have them (their battle code, and the game's weaknesses
         // move to their element table), so items and monsters can be handed them
@@ -204,17 +194,34 @@ public static partial class L2Randomizer
         if (options.MonsterChests) Step(report, "Monster chests", () => MonsterChests(rom, catalog, options, r, report));
         if (options.ExpTimes > 1 || options.GoldTimes > 1) Step(report, "Boosts", () => Boosts(rom, options, report));
         if (options.NoWorldBattles) Step(report, "No world map battles", () => NoWorldBattles(rom, report));
-        if (options.Music != MusicMode.AsTheyAre) Step(report, "Music", () => ShuffleMusic(rom, options, report));
+        // (song names from an earlier run go: the songs are about to move)
+        if (options.Music != MusicMode.AsTheyAre) L2SongBanner.ClearTitles(rom);
+        if (options.Music == MusicMode.OtherGames) Step(report, "Music", () => ForeignSongs(rom, options, report));
+        else if (options.Music != MusicMode.AsTheyAre) Step(report, "Music", () => ShuffleMusic(rom, options, report));
+        // (said, so a list that wasn't changed shows in the spoilers)
+        else report.Summary.Add("Music: as the game has it (the Music list was left on that).");
         if (options.MonsterSkills) Step(report, "Monster skills", () => MonsterSkills(rom, options, r, report));
-        if (options.MonsterSprites) Step(report, "Monster looks", () => MonsterLooks(rom, options, report));
+        if (options.MonsterPictures) Step(report, "Monster looks", () => ForeignMonsterLooks(rom, options, report));
+        else if (options.MonsterSprites) Step(report, "Monster looks", () => MonsterLooks(rom, options, report));
         // after the open world (its start gives a leading artea or lexis their poses)
         if (options.HeroLooks != HeroLookMode.AsTheyAre) Step(report, "Hero looks", () => HeroLooks(rom, options, report));
+        // the spoiler file's monster boxes: the monsters as the run left them
+        if (options.Monsters || options.MonsterPictures || options.MonsterSprites || options.MonsterSkills || options.OneHit)
+            Step(report, "Monster list", () => MonsterBoxes(rom, report));
         // last: it reads what the run left
         if (options.Bingo) Step(report, "Bingo", () => Bingo(rom, catalog, options, report));
         // open world heroes just join, nobody follows behind
         if (options.OpenWorld) Step(report, "Only the leader walks", () => LeaderWalksAlone(rom, report));
         // the mini map last: its pictures are drawn from the world map and places as the run left them
         if (options.MiniMap || L2MapScreens.IsInstalled(rom)) Step(report, "Mini map", () => AddMiniMap(rom, options, report));
+        // a game to play: power on plays the opening and the title (New game, Continue). a start the run (or a test start
+        // of the project) moved goes to the title's New game, so after a game over a new game starts there again too
+        if (L2StoryClear.SkipsTitle(rom))
+            Step(report, "Title screen", () =>
+            {
+                if (!L2StoryClear.KeepTitle(rom)) throw new InvalidOperationException("this ROM's title code was changed by another patch (or the opening is gone), so a new game starts at power on, with no Continue");
+                report.Summary.Add("Title screen: the game starts with the opening and the title as usual (New game, Continue); New game starts the randomized game, after a game over too.");
+            });
         rom.FixChecksum();
         return report;
     }

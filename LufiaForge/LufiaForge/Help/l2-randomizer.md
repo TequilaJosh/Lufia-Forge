@@ -16,6 +16,8 @@ Whatever your project added (new monsters, the new statuses, more world maps, ne
 - **Make a ROM** writes a new ROM next to the project, named with the project and the seed, plus a spoiler list (where everything went) beside it. The project stays as it is.
 - **Randomize the project...** changes the project itself, after asking. Use it to keep building on the randomized game. Edit > Undo takes it all back in one step. A spoiler list is written next to the project too.
 
+The spoiler list reads like a guide: the seed and settings at the top, a numbered list of sections, then each section under a banner: an overview of what changed, the heroes, the open world (each guardian with its battle, what it gives and frees and what you need to reach it), spells, gear, treasure by place, monster chests, shops by town with prices, a stat box for every monster (what it drops, where it is met, what it looks like now), the music, hints by town and the hint shop.
+
 Both write any edits you have not written yet first. After a run, the card shows a summary of what changed, and a list of anything that was left as it was.
 
 > Tip: Try **Make a ROM** first. It never changes your project, so you can play a few seeds before deciding.
@@ -37,6 +39,8 @@ Both write any edits you have not written yet first. After a run, the card shows
 - **Start with the airship (by Elcid)**
 - **Add the mini map and full-screen world map**: Start shows or hides a mini map on the world map, Select opens a full map with the party and the towns' names. If the project already has the mini map, it always comes along. See [Settings](l2-settings).
 
+The randomized game starts like the game: the opening and the title screen, with **New game** and **Continue**. If the project had a test start (Test in the game), the randomized ROM moves it to **New game**.
+
 Whatever you tick, the heroes always join in a random order: the game starts with whoever got Maxim's place, and each hero joins where another would, at that place's level. The texts still say the old names. The spoiler list says who is where.
 
 ## Extras
@@ -46,16 +50,18 @@ Whatever you tick, the heroes always join in a random order: the game starts wit
 - **Monsters cast other spells**: each spell a monster casts becomes another of the same kind and about the same strength.
 - **Some chests hold monsters**: some dungeon chests start a battle against two to four of that dungeon's monsters, then give their item. More of them with more randomness.
 - **Monsters look like other monsters**: battle sprites trade places among sprites of exactly the same size, so every battle still fits. Names, stats and map looks stay.
+- **Monsters get pictures from other games**: every monster's battle sprite becomes a random picture from the Sprites folder that comes with Lufia Forge (over 13,000 monsters from other games). A picture is never bigger than the monster's own, so every battle still fits. Each monster gets a picture of its own (a boss met twice keeps one), and no picture is used twice: the first 121 go into new sprite numbers, the rest into the game's own numbers once no monster shows them. Monsters that shared a sprite now load one each, so every battle is checked and a monster gets a smaller picture when a battle would run out of sprite room. Names, stats and map looks stay. This wins over **Monsters look like other monsters**.
 - **A ? on gear that changed a lot**: weapons and armor whose stats, slot or IP attack changed a lot get a `?` at the end of their name.
 - **A bingo card beside the ROM**: a 5 x 5 card of things to do, written as a text file next to the ROM. The game doesn't know about it.
-- **Music**: as the game has it, swapped within their kind (towns with towns, dungeons with dungeons, battle themes with battle themes), or all mixed up. The opening, the ending and the jingles stay.
+- **Music**: as the game has it, swapped within their kind (towns with towns, dungeons with dungeons, battle themes with battle themes), all mixed up, or **Songs from other games**. The opening, the ending and the jingles stay.
+  **Songs from other games** puts a different random song from the Music folder that comes with Lufia Forge (637 fan arrangements of other games' music, the kind the Final Fantasy VI randomizers use) in every one of those songs. They play with Lufia II's own instruments, picked by the name each song gives its instruments, so they sound like Lufia II covers. Before a song goes in it is played through on the game's own sound driver: one that would stop the music is rebuilt to repeat from its start, or left out for another. The spoiler list names each song, its game and who arranged it. No song is used twice. The victory fanfare gets the start of a song from the folder (as many bars as fit the game's own fanfare's room). When one of these songs starts in a town or a dungeon, its name and game show at the top of the screen for 3 seconds (not on the world map, which has no text layer, and not in battles; the same song coming back after a battle doesn't show again). Every channel of a song repeats in step with the others, so a song never drifts apart into what sounds like two songs at once.
 - **Hero looks**: on the map the heroes wear each other's looks, or all look like one hero. Battles show them as usual.
 
 The spoiler list says what each extra did.
 
 ## Open world
 
-Tick **Open world** for a game without the story: a new game starts in Elcid with the story over up to the Shrine of Daos, as a random hero on their own, with the airship by the town. Guardians stand where the story's bosses were. Six of them free a hero who joins the party (Maxim is one of them, and he joins for the ending); the rest give keys, field tools or items. Only the leader walks on the map. With a full party you pick who leaves, or the freed hero waits there. Once every guardian is beaten, Iris in Elcid opens the way to the Shrine of Daos and the game's own ending.
+Tick **Open world** for a game without the story: a new game (from the title screen's New game, also after a game over) starts in Elcid with the story over up to the Shrine of Daos, as a random hero on their own, with the airship by the town. Guardians stand where the story's bosses were. Six of them free a hero who joins the party (Maxim is one of them, and he joins for the ending); the rest give keys, field tools or items. Only the leader walks on the map. With a full party you pick who leaves, or the freed hero waits there. Once every guardian is beaten, Iris in Elcid opens the way to the Shrine of Daos and the game's own ending.
 
 > Note: Leave Open world off for a project with its own story.
 

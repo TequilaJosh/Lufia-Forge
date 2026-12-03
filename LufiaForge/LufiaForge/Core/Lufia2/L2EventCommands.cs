@@ -204,6 +204,8 @@ public static class L2EventCommands
         (0x00, "Step one tile"), (0x18, "Face"), (0x3C, "Fall 2 tiles"), (0x68, "Hop one tile"), (0x81, "Step back"));
 
     public static readonly (int, string)[] Speeds = Enumerable.Range(0, 16).Select(i => (i, i == 0 ? "at once" : $"{i} px a frame")).ToArray();
+    // the camera's (41): at once leaves old map rows on the screen (saving makes it 4)
+    public static readonly (int, string)[] CameraSpeeds = Enumerable.Range(0, 16).Select(i => (i, i == 0 ? "at once (not drawn right: saved as 4)" : $"{i} px a frame")).ToArray();
     public static readonly (int, string)[] FadeSteps = Enumerable.Range(1, 15).Select(i => (i, i == 1 ? "1 (smooth)" : $"{i}")).Prepend((0, "0")).ToArray();
     public static readonly (int, string)[] TextStyles = L((0x00, "Normal speech box"), (0x10, "Thought box (no voice)"));
     public static readonly (int, string)[] MapModeBits = L((0x01, "dungeon controls"), (0x02, "special palette"), (0x04, "(unknown)"),
@@ -696,9 +698,11 @@ public static class L2EventCommands
             Label = "camera", Kind = L2Kind.Choice,
             Options = L((0, "goes back to the leader"), (1, "moves some tiles"), (2, "scrolls to a point"), (3, "scrolls to a tile"), (4, "wait until it stops")),
             Get = CameraForm, Set = (_, _) => { },
-            Rebuild = (old, v) => (CameraBytes(v, old[1] & 15), null),
+            // (a wait has no speed, its nibble is 0: "at once", which the game never uses, so 2 then)
+            Rebuild = (old, v) => (CameraBytes(v, CameraForm(old) == 4 || (old[1] & 15) == 0 ? 2 : old[1] & 15), null),
         };
-        var speed = L2ParamDef.Nibble("speed", L2Kind.Number, 1, false, hint: "pixels a frame; 0 = at once", options: Speeds);
+        var speed = L2ParamDef.Nibble("speed", L2Kind.Number, 1, false, hint: "pixels a frame (the game uses 1, 2 and 4). 0 = at once, which the game never uses: " +
+            "the map isn't drawn where the camera lands, so saving makes it 4. For a jump use \"Camera jumps to a point\"", options: CameraSpeeds);
         return CameraForm(b) switch
         {
             1 => new[] { form, L2ParamDef.Nibble("direction", L2Kind.Choice, 1, true, options: Directions), L2ParamDef.Byte("tiles", L2Kind.Number, 2, 63, min: 1), speed },

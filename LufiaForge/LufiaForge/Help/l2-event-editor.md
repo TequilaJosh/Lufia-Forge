@@ -252,6 +252,7 @@ The status line lists everything that was put in:
 - A colour, shaking or ring still going when the event ends gets the steps that end it.
 - A wait for a ring nothing takes away (the game would wait forever) gets the game's steps first: the ring turns, closes in and goes.
 - A map change while the screen is off gets **Draw the map again** after it (without it the change doesn't show).
+- A camera step that scrolls "at once" (speed 0) gets speed 4. The game never scrolls at once, and when it does the map isn't drawn where the camera lands, so old rows stay on the screen. For a real jump use **Camera jumps to a point**. Projects get this fixed when they are opened.
 - A hidden character that is put, turned or walked gets **Show** first (the game would move another character).
 - An event that ends with Maxim hidden gets **Show Maxim** at the end (the player would walk about unseen).
 - **Add a map character** in an event is moved to the start-up script: the character is made there, hidden, and the step shows it.
@@ -267,13 +268,13 @@ None of these change the game's own events.
 
 **Test in the game (or start the game here)** under the stage:
 
-1. Pick the point the party stands on (the one the game uses for this event is marked "where the game starts it"). A map without preset points offers a new one, where an exit into the map lands or where **Party start...** put the party.
+1. Pick the point the party stands on (the one the game uses for this event is marked "where the game starts it"). Each point says what uses it: a new game starting there, a **Go to another map** from any map (and the scene it plays), an exit of another map landing on it, the step-on area it lies in, and the steps of this map's events that name it. A map without preset points offers a new one, where an exit into the map lands or where **Party start...** put the party. A step-on or talk event with no point where it plays offers (and picks) a new point there, so the camera and the walks start where they do in the game.
 2. Tick the story flags under **PLAYBACK STARTS WITH** that should be on.
 3. Check the **Party** ticks: the story's party at this event and the heroes the event uses. Tick to change it; Maxim always leads.
 4. Press **Test in the game**.
 
 The ROM is written and opened in BizHawk. A new game starts on this map with the party on that point and the flags on. A scene or a step-on event plays at once (for a step-on event the party stands on its area); for a talk event, talk to the character (one that doesn't speak as "the person talked to" plays at once). Before the test, texts too wide for the box are broken to fit and the other fixes above are made. An event that ends with "Go to another map" carries on there in the game.
 
-The new game keeps starting there until you press **Normal start**, which puts the game's own opening back. You can also keep it as your hack's start; the [Game start](l2-game-start) page sets the same start in one place, and the party, gold and items a new game starts with are on the [Characters](l2-characters) page.
+Turning the game on goes straight into the test (no title screen), and a new game after a game over starts there too. It keeps starting there until you press **Normal start**, which puts the game's own opening back. You can also keep it as your hack's start; the [Game start](l2-game-start) page sets the same start in one place, and the party, gold and items a new game starts with are on the [Characters](l2-characters) page.
 
 > Note: A hero who isn't in the party at a step can't be moved: the game skips them and moves Maxim (and the camera) instead. Such a card warns you, with a button **Use a map character that looks like ...** that makes a hidden map character with that hero's sprite and uses it in every step of the event.

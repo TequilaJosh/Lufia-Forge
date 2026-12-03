@@ -19,6 +19,73 @@ namespace LufiaForge.Core.Lufia2;
 public static class L2StoryClear
 {
     public const int NewGameMapAt = 0x1ACCE, NewGameSceneAt = 0x1ACD9, NewGamePresetAt = 0x1ACDE;
+    // the title screen's New game (StartGame $83:ACEF, after the file select, and after a game over too): $83:ADAB loads
+    // map 03, scene 02, preset point 03 (LDA #$03 / STA $05AC ... LDA #$02 / STA $05B8 / LDA #$03 / STA $05B0). the
+    // code above (NewGameMapAt) is what runs at power on: the opening (map 02 scene 01), which the title interrupts
+    public const int MenuMapAt = 0x1ADAC, MenuSceneAt = 0x1ADB4, MenuPresetAt = 0x1ADB9;
+    public static readonly (int Map, int Scene, int Point) Opening = (0x02, 0x01, 0x06), StoryStart = (0x03, 0x02, 0x03);
+
+    // the US game's code at the title's New game (fan hacks may have changed it)
+    public static bool HasMenuStart(RomBuffer rom) =>
+        rom.ReadByte(MenuMapAt - 1) == 0xA9 && rom.ReadByte(MenuSceneAt - 1) == 0xA9 && rom.ReadByte(MenuPresetAt - 1) == 0xA9;
+
+    public static (int Map, int Scene, int Point) PowerOnStart(RomBuffer rom) => (rom.ReadByte(NewGameMapAt), rom.ReadByte(NewGameSceneAt), rom.ReadByte(NewGamePresetAt));
+    public static (int Map, int Scene, int Point)? MenuStart(RomBuffer rom) => HasMenuStart(rom) ? (rom.ReadByte(MenuMapAt), rom.ReadByte(MenuSceneAt), rom.ReadByte(MenuPresetAt)) : null;
+
+    // a new game starts on map at point with scene: at power on (no opening, no title: quick to test) and from the
+    // title's New game too, so after a game over a new game starts there again (before, it played the story's own start)
+    public static void WriteStart(RomBuffer rom, int map, int scene, int point)
+    {
+        rom.WriteByte(NewGameMapAt, (byte)map);
+        rom.WriteByte(NewGameSceneAt, (byte)scene);
+        rom.WriteByte(NewGamePresetAt, (byte)point);
+        if (!HasMenuStart(rom)) return;
+        rom.WriteByte(MenuMapAt, (byte)map);
+        rom.WriteByte(MenuSceneAt, (byte)scene);
+        rom.WriteByte(MenuPresetAt, (byte)point);
+    }
+
+    // the game's own starts: the opening at power on, the story's start from the title's New game
+    public static void WriteNormalStart(RomBuffer rom)
+    {
+        rom.WriteByte(NewGameMapAt, (byte)Opening.Map);
+        rom.WriteByte(NewGameSceneAt, (byte)Opening.Scene);
+        rom.WriteByte(NewGamePresetAt, (byte)Opening.Point);
+        if (!HasMenuStart(rom)) return;
+        rom.WriteByte(MenuMapAt, (byte)StoryStart.Map);
+        rom.WriteByte(MenuSceneAt, (byte)StoryStart.Scene);
+        rom.WriteByte(MenuPresetAt, (byte)StoryStart.Point);
+    }
+
+    // for a game to play (the randomizer, Game start): power on plays the opening and the title again (New game,
+    // Continue), and the start moved to the title's New game. returns false when it couldn't (a hack changed that code)
+    public static bool KeepTitle(RomBuffer rom)
+    {
+        var powerOn = PowerOnStart(rom);
+        if (powerOn == Opening) return true;
+        if (!HasMenuStart(rom) || !HasOpening(rom)) return false;
+        rom.WriteByte(MenuMapAt, (byte)powerOn.Map);
+        rom.WriteByte(MenuSceneAt, (byte)powerOn.Scene);
+        rom.WriteByte(MenuPresetAt, (byte)powerOn.Point);
+        rom.WriteByte(NewGameMapAt, (byte)Opening.Map);
+        rom.WriteByte(NewGameSceneAt, (byte)Opening.Scene);
+        rom.WriteByte(NewGamePresetAt, (byte)Opening.Point);
+        return true;
+    }
+
+    // the opening's scene (map 02 scene 01) is still there: it's what shows the title (a clean slate empties it)
+    public static bool HasOpening(RomBuffer rom)
+    {
+        try
+        {
+            int block = L2Events.Block(rom, Opening.Map);
+            return block >= 0 && L2EventBlocks.ReadLists(rom, block).Any(e => e.Head == L2EventBlocks.SceneList && e.Id == Opening.Scene && e.IsScript);
+        }
+        catch (Exception) { return false; }
+    }
+
+    // true when power on goes straight into the game (a test start), past the opening and the title
+    public static bool SkipsTitle(RomBuffer rom) => PowerOnStart(rom) != Opening;
 
     public sealed record Result(int Maps, int People, int Events, int Treasure);
 
@@ -111,10 +178,8 @@ public static class L2StoryClear
         rom.WriteBytes(startBlock + sceneAt, new byte[] { 0x01, (byte)script, (byte)(script >> 8), 0xFF });
         rom.WriteBytes(startBlock + script, StartScene);
         rom.WriteUInt16Le(startBlock + 4, (ushort)sceneAt);
-        // the new game
-        rom.WriteByte(NewGameMapAt, (byte)startMap);
-        rom.WriteByte(NewGameSceneAt, 0x01);
-        rom.WriteByte(NewGamePresetAt, (byte)startPreset);
+        // the new game, at power on and from the title's New game (the opening, which shows the title, lost its events)
+        WriteStart(rom, startMap, 0x01, startPreset);
         return new Result(maps, people, events, treasure);
     }
 }

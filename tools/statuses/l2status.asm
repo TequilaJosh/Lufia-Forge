@@ -2599,6 +2599,8 @@ HS_n:
 ; ================================================================ the STATUS screen's resistance pages
 ; A = the cursor's result (2 next, 3 return, 6/7 left/right). Y (new press: $4B bit 6, held $47) steps the page:
 ; 0 the game's status page, 1 elements, 2 statuses. Any other button goes back to page 0 (the game draws it again).
+; a resistance page's text is cleared first: the game draws the next hero's page only where its own page has text,
+; so the rest of the resistance page stayed under it (the user saw the next page laid over it, 2026-11-30)
 StatusKey:                ; A = the cursor's result: anything but 0 brings the game's page back (it draws it)
   php
   sep #$20
@@ -2610,6 +2612,21 @@ StatusKey:                ; A = the cursor's result: anything but 0 brings the g
 SK_ok:
   lda TMPS
   beq SK_out
+  lda RPAGE
+  beq SK_page0
+  phb
+  pea $7E7E
+  plb
+  plb
+  rep #$30
+  phx
+  phy
+  jsl ClearArea
+  ply
+  plx
+  sep #$20
+  plb
+SK_page0:
   lda #$00
   sta RPAGE
 SK_out:

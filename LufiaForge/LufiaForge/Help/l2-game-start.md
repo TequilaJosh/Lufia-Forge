@@ -17,8 +17,9 @@ The **NOW** card says where a new game starts at the moment: the game's own open
 3. Pick the point **The party stands on**. For a stepping-on cutscene a point on its area is picked for you, so its walks start from there; if the area has no point, the note says so.
 4. Check the **Story flags the cutscene checks**. The ticks are the ones it needs to play to the end, worked out by playing it back. Change them only to start it another way.
 5. Type any **More story flags on** (hex, with spaces between, for example `0B 1A`), for the story so far.
-6. Click **Set the start**.
-7. Click **Play in BizHawk** to write the ROM as it is now and open it in BizHawk, then start a new game.
+6. Leave **Skip the opening and the title at power on** unticked for a game to share: turning the game on plays the opening and the title as usual, and **New game** starts here (**Continue** loads a save). Tick it to try the start quickly: turning the game on goes straight in, with no title and no Continue. Either way a new game after a game over starts here too.
+7. Click **Set the start**.
+8. Click **Play in BizHawk** to write the ROM as it is now and open it in BizHawk, then start a new game.
 
 **The game's opening** makes a new game start with the game's own opening again.
 

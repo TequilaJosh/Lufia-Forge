@@ -41,7 +41,7 @@ public static partial class L2Randomizer
         {
             if (ips[i] == before[i]) continue;
             SetIp(rom, gear[i], ips[i]);
-            report.Spoiler.Add($"IP attack: {gear[i].Name.Trim()} has {Name(ips[i])} (was {Name(before[i])})");
+            report.Add(L2RandomizerReport.Gear, "IP attacks", gear[i].Name.Trim(), Name(ips[i]), $"(was {Name(before[i])})");
             moved++;
         }
         // costs: the ones gear has now, a dual blade style 255 stays
@@ -92,7 +92,7 @@ public static partial class L2Randomizer
             L2AiScripts.SetItemAddedWord(rom, item.Index, 0x2000, L2Magic.SpellAnimation(rom, spell.Spell.Index));
             int chance = rng.Range(10, 40);
             L2ItemBreak.Set(rom, item.Index, chance);
-            report.Spoiler.Add($"Spell gear: {item.Name.Trim()} casts {spell.Spell.Name.Trim()} when used in battle ({chance}% chance it breaks)");
+            report.Add(L2RandomizerReport.Gear, "Gear that casts a spell in battle", item.Name.Trim(), spell.Spell.Name.Trim(), $"{chance}% chance it breaks");
             made++;
         }
         report.Summary.Add($"Spell gear: {made} pieces of armor and jewelry cast an attack spell when used in battle, and may break doing it.");
@@ -250,7 +250,7 @@ public static partial class L2Randomizer
             for (int i = 0; i < group.Length; i++)
             {
                 L2Rom.SetFileOffset(rom, group[i], offsets[files[i]]);
-                if (files[i] != group[i]) { moved++; report.Spoiler.Add($"Music: song {group[i]:X2} ({L2SongNames.Get(group[i])}) plays {L2SongNames.Get(files[i])}"); }
+                if (files[i] != group[i]) { moved++; report.Add(L2RandomizerReport.Music, "", $"{group[i]:X2} {L2SongNames.Get(group[i])}", "->", L2SongNames.Get(files[i])); }
             }
         }
         report.Summary.Add(options.Music == MusicMode.Chaos
@@ -308,7 +308,7 @@ public static partial class L2Randomizer
             do rng.Shuffle(look); while (look.Where((l, h) => l == h).Any());
         }
         for (int h = 0; h < 7; h++) rom.WriteBytes(L2Sprites.EntryAt(rom, h), entries[look[h]]);
-        report.Spoiler.Add("Hero looks: " + string.Join(", ", Enumerable.Range(0, 7).Select(h => $"{L2Rom.Heroes[h]} looks like {L2Rom.Heroes[look[h]]}")));
+        for (int h = 0; h < 7; h++) report.Add(L2RandomizerReport.Heroes, "Looks on the map", L2Rom.Heroes[h], "looks like " + L2Rom.Heroes[look[h]]);
         report.Summary.Add(options.HeroLooks == HeroLookMode.AllOne
             ? $"Hero looks: on the map every hero looks like {L2Rom.Heroes[look[0]]}."
             : "Hero looks: on the map the heroes wear each other's looks (the spoiler list says who's who).");
@@ -360,7 +360,7 @@ public static partial class L2Randomizer
                 while (slots.Count < 6) slots.Add((0xFF, 0, 0));
                 L2Encounters.WriteStoryBattle(rom, battle, slots);
                 entries.Add(new L2MonsterChests.Entry(map, c.Spot, battle));
-                report.Spoiler.Add($"Monster chest on map {map:X2} {L2Maps.Name(rom, map).Trim()} ({c.X},{c.Y}): " + string.Join(", ", slots.Where(s => s.Monster != 0xFF).Select(s => monsters[s.Monster].Name.Trim())) + $", then {catalog.Items[c.Item].Name.Trim()}");
+                report.Add(L2RandomizerReport.MonsterChests, PlaceName(rom, map), $"({c.X},{c.Y})", catalog.Items[c.Item].Name.Trim(), "guarded by " + string.Join(", ", slots.Where(s => s.Monster != 0xFF).GroupBy(s => monsters[s.Monster].Name.Trim()).Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key)));
                 made++;
                 if (entries.Count >= 0xA0) break;
             }
@@ -505,7 +505,7 @@ public static partial class L2Randomizer
     }
 }
 
-public enum MusicMode { AsTheyAre, Fitting, Chaos }
+public enum MusicMode { AsTheyAre, Fitting, Chaos, OtherGames }
 
 public enum HeroLookMode { AsTheyAre, Swapped, AllOne }
 
@@ -517,7 +517,7 @@ public static class L2SongNames
         [0x00] = "world map", [0x01] = "castle", [0x02] = "town", [0x03] = "village", [0x05] = "tower", [0x07] = "thief",
         [0x08] = "dungeon", [0x09] = "sky garden", [0x0A] = "legend", [0x0B] = "flowers", [0x0F] = "wedding", [0x10] = "party",
         [0x11] = "farewell", [0x12] = "the sea", [0x13] = "mountain", [0x14] = "capsule monsters", [0x15] = "port town", [0x16] = "town in ruins",
-        [0x17] = "cave", [0x18] = "battle", [0x19] = "boss battle", [0x1A] = "grave", [0x1B] = "Sinistrals", [0x1C] = "last battle",
+        [0x17] = "cave", [0x18] = "battle", [0x19] = "boss battle", [0x1A] = "grave", [0x1B] = "Sinistrals", [0x1C] = "last battle", [0x1D] = "victory",
         [0x1E] = "shrine", [0x1F] = "laboratory", [0x20] = "undersea", [0x21] = "undersea town", [0x22] = "casino", [0x27] = "spring",
         [0x28] = "summer", [0x29] = "autumn", [0x2A] = "winter", [0x2C] = "temple", [0x2E] = "love", [0x2F] = "shrine 2",
         [0x37] = "mysterious woman", [0x38] = "Doom Island", [0x39] = "the sky", [0x3A] = "boss talk", [0x3B] = "mysterious flute",

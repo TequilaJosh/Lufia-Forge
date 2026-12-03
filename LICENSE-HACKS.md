@@ -37,6 +37,14 @@ makers and follow its readme (shipped with Lufia Forge in `licenses\patches`):
 
 Patches you load from your own files (IPS) follow whatever terms their makers set.
 
+## Songs and pictures from other games
+
+The Lufia II randomizer can put songs and monster pictures from other games into your ROM (**Songs from other games**,
+**Monsters get pictures from other games**). Those aren't yours or Lufia Forge's: the songs are fans' arrangements of
+other games' music, the pictures are other games' sprites (see `THIRD-PARTY-NOTICES.md`). The same rules as for the
+Lufia games apply even more: share only as a patch, never sell it, and credit the arrangers when you post a hack that
+uses their songs.
+
 ## No warranty
 
 Lufia Forge comes as it is, with no warranty. Keep backups of your projects and your ROMs.

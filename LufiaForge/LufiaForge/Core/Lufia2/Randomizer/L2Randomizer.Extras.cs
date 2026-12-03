@@ -106,7 +106,7 @@ public static partial class L2Randomizer
             if (!before.SequenceEqual(words)) { L2Characters.WriteRecord(rom, hero); any = true; }
         }
         report.Summary.Add($"Equipment slots: {moved} pieces of armor go in another slot now (a ring that's a helmet...). The menu's Strongest fills only weapon, armor, shield and helmet, as in the game.");
-        if (any) report.Spoiler.Add("Some heroes start with equipment in a new slot (or without a piece that lost its place).");
+        if (any) report.Add(L2RandomizerReport.Heroes, "Starting equipment", "Some heroes start with equipment in a new slot (or without a piece that lost its place).");
     }
 
     // only the leader walks on the map, everywhere, the way the game does it in dungeons. the party rebuild ($84:8204)

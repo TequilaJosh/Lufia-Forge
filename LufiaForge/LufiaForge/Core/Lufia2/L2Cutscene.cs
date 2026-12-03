@@ -1311,14 +1311,18 @@ public static class L2Cutscene
             return L2MapEdit.StartWithFlags(rom, map, id, point, all, counters, place, party) + $" Then the cutscene (scene {id:X2}) plays." + extra;
         if (head == L2EventBlocks.SceneList)
         {
-            rom.WriteByte(L2StoryClear.NewGameMapAt, (byte)map);
-            rom.WriteByte(L2StoryClear.NewGameSceneAt, (byte)id);
-            rom.WriteByte(L2StoryClear.NewGamePresetAt, (byte)point);
+            L2StoryClear.WriteStart(rom, map, id, point);
             return $"A new game now starts with this cutscene (map {map:X2}, scene {id:X2}, the party on point {point}).";
         }
         if (head == L2EventBlocks.TriggerList || head == L2EventBlocks.TalkList && !SpeaksAsTalkedTo(rom, map, head, id))
+        {
+            // a point off the step-on area: the camera and the walks start somewhere else than in the game
+            bool offArea = head == L2EventBlocks.TriggerList && L2StoryClear.PresetPoints(rom, map).FirstOrDefault(p => p.Id == point) is var spot &&
+                           L2MapInfo.Records(rom, map, L2MapInfo.Triggers, 5).FirstOrDefault(r => r.Bytes[0] == id) is { Bytes: var area } && area != null &&
+                           !(spot.X >= area[1] && spot.X < area[3] && spot.Y >= area[2] && spot.Y < area[4]);
             return L2MapEdit.SetTestStart(rom, map, point, all, counters, (head, id), place, party) + " The cutscene plays as the game starts" +
-                   (head == L2EventBlocks.TriggerList ? " (pick a point on its area: its walks start from there)." : ".") + extra;
+                   (offArea ? $" (point {point} is off its step-on area, so the camera and the walks start somewhere else than in the game: pick a point on the area)." : ".") + extra;
+        }
         return L2MapEdit.SetTestStart(rom, map, point, all, counters, null, place, party) +
                (head == L2EventBlocks.TalkList ? " Talk to the character to start the cutscene (it speaks as the one talked to, so it needs the talk)." : "") + extra;
     }

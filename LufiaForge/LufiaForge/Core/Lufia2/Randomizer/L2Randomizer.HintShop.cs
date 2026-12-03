@@ -111,8 +111,7 @@ public static partial class L2Randomizer
         AddTalk(rom, Elcid, seller, talk);
 
         report.Summary.Add($"Hint shop: a seller beside Iris in Elcid trades a hint for each Dragon egg ({hints.Count} hints, keys and tools first, then heroes, then capsule monsters).");
-        report.Spoiler.Add("Hint shop (in the order they're sold):");
-        report.Spoiler.AddRange(hints.Select((h, k) => $"  {k + 1}. {h}"));
+        for (int k = 0; k < hints.Count; k++) report.Add(L2RandomizerReport.HintShop, "In the order they're sold", $"{k + 1}.", hints[k]);
     }
 
     // a command 14 check of a counter (op: 0 is, 1 is not, 2 at least, 3 at most, 4 more than, 5 less than) that goes

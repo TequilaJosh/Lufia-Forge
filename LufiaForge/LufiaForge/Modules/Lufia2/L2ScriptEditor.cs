@@ -789,8 +789,26 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         var rom = _rom!;
         PointChoices.Clear();
         int game = GamePoint();
-        foreach (var point in _pointSpots) PointChoices.Add(new L2Option(point.Id, $"point {point.Id} ({point.X}, {point.Y})" + (point.Id == game ? ", where the game starts it" : "")));
+        // each point says what uses it (new game, go to another map, exits, step-on areas, steps), no more guessing
+        try { _pointUses = L2PointUses.Of(rom, _map); } catch (Exception) { _pointUses = new(); }
+        foreach (var point in _pointSpots)
+        {
+            string uses = L2PointUses.Line(_pointUses, point.Id);
+            PointChoices.Add(new L2Option(point.Id, $"point {point.Id} ({point.X}, {point.Y})" + (point.Id == game ? ", where the game starts it" : "") + (uses.Length > 0 ? ": " + uses : "")));
+        }
+        // a step-on or talk event with no point where it plays: the camera and the paths are set up for that spot,
+        // so a test from some other point looks wrong (black screen, walks going elsewhere). offer a new point there
         _arrival = null;
+        if (_pointSpots.Count > 0 && game < 0 && _event?.Entry is { Head: L2EventBlocks.TriggerList or L2EventBlocks.TalkList })
+        {
+            var (x, y) = LeaderStart();
+            if (!_pointSpots.Any(p => p.X == x && p.Y == y))
+            {
+                PointChoices.Insert(0, new L2Option(NewPoint, $"a new preset point at ({x}, {y}), where the event plays (added when you test)"));
+                TestPoint = PointChoices[0];
+                return;
+            }
+        }
         if (_pointSpots.Count == 0)
         {
             string from = "";
@@ -828,11 +846,17 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (entry?.Head == L2EventBlocks.TriggerList && L2MapInfo.Records(rom, _map, L2MapInfo.Triggers, 5).FirstOrDefault(r => r.Bytes[0] == entry.Id) is { Bytes: var area } && area != null)
             foreach (var point in _pointSpots)
                 if (point.X >= area[1] && point.X < area[3] && point.Y >= area[2] && point.Y < area[4]) return point.Id;
+        // a talk event: a point in front of the one talked to
+        if (entry?.Head == L2EventBlocks.TalkList && L2MapInfo.Records(rom, _map, L2MapInfo.Characters, 8).FirstOrDefault(r => 0x4F + r.Bytes[0] == entry.Id) is { Bytes: var talker } && talker != null)
+            foreach (var point in _pointSpots)
+                if (point.X == talker[1] && point.Y == talker[2] + 1) return point.Id;
         return -1;
     }
 
     // the test choice that adds a preset point first
     private const int NewPoint = -1;
+    // what each preset point is used for (L2PointUses), for the test's choices and the stage
+    private Dictionary<int, List<string>> _pointUses = new();
 
     // a character's name for the stage and descriptions (short, no sprite)
     public string Name(int id)
@@ -1606,6 +1630,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         int rings = FitRings();
         int ended = _event?.Entry != null ? FitEffects() : 0;
         int drawn = _event?.Entry != null ? FitMapDraws() : 0;
+        int cameras = FitCameraSpeeds();
         // the last step has to end the event, or the game runs on into whatever follows
         bool added = false;
         if (!_script.Steps[^1].EndsFlow) { _script.Steps.Add(new L2Step { Bytes = new byte[] { 0x00 } }); added = true; }
@@ -1642,6 +1667,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                      (ended > 0 ? " A colour, shaking or ring was still going at the end of the event: steps that end it were added before the end (the game's events always end them)." : "") +
                      (rings > 0 ? " A wait for a ring that nothing takes away (the game would wait there forever) now has the game's steps before it: the ring turns, closes in and goes." : "") +
                      (drawn > 0 ? " The map was changed while the screen is off: \"Draw the map again\" was added after it (without it the game doesn't show the change)." : "") +
+                     (cameras > 0 ? $" {cameras} camera step{(cameras > 1 ? "s" : "")} scrolled \"at once\": now speed {CameraSpeedForAtOnce} (at once the game doesn't draw the map where the camera lands; use \"Camera jumps to a point\" for a jump)." : "") +
                      (shownFirst > 0 ? $" A hidden character was put, turned or walked ({shownFirst} step{(shownFirst > 1 ? "s" : "")}; the game moves another character then): \"Show\" was put before it." : "") +
                      (leaderShown > 0 ? $" The event ended with Maxim hidden (the player would walk about unseen): \"Show Maxim\" was put at the end{(leaderShown > 1 ? $" ({leaderShown} ends)" : "")}." : "") +
                      (mapFixes.Count > 0 ? " " + string.Join(" ", mapFixes) : "") +
@@ -1653,7 +1679,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         {
             _script.Restore(beforeFit);   // (the End added too)
             if (arrivalsBefore != null && !_rom.SameAs(arrivalsBefore)) _rom.ReplaceAll(arrivalsBefore);
-            if (fitted + rings + ended + drawn + shownFirst + leaderShown > 0) Changed(true);
+            if (fitted + rings + ended + drawn + cameras + shownFirst + leaderShown > 0) Changed(true);
             Status = "Not saved: " + ex.Message;
             return false;
         }
@@ -2429,6 +2455,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (FitRings() > 0) { Changed(true); done += "A ring the event waited for forever now turns, closes in and goes as in the game. "; }
         if (FitEffects() > 0) { Changed(true); done += "A colour, shaking or ring left going at the end is now ended before it. "; }
         if (FitMapDraws() > 0) { Changed(true); done += "The map changed while the screen is off is now drawn again after the change. "; }
+        if (FitCameraSpeeds() is > 0 and var cameras) { Changed(true); done += $"{cameras} camera step{(cameras > 1 ? "s" : "")} that scrolled \"at once\" now scroll{(cameras > 1 ? "" : "s")} at speed {CameraSpeedForAtOnce} (at once the game leaves old map rows on the screen). "; }
         // the party: heroes now played by map characters don't join for the test anymore
         if (done.Length > 0 && SaveNow(quiet: true) && !_partyByHand) FillTestParty();
         return done;
@@ -2449,9 +2476,11 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             string added = "";
             if (point == NewPoint)
             {
-                // a map the party only reaches through exits, so add a preset point where the party stands
+                // a map the party only reaches through exits, or a step-on/talk event with no point where it plays:
+                // add a preset point where the party stands (the next free number)
                 var (x, y) = LeaderStart();
-                point = 0;
+                point = _pointSpots.Select(p => p.Id).DefaultIfEmpty(-1).Max() + 1;
+                if (point > 0xFE) throw new InvalidOperationException("the map has no free preset point number.");
                 if (!L2MapInfo.AddRecord(_rom, _map, L2MapInfo.Points, 3, new[] { (byte)point, (byte)x, (byte)y }))
                     throw new InvalidOperationException("the map's info block would be too big for a preset point.");
                 _pointSpots = L2StoryClear.PresetPoints(_rom, _map);

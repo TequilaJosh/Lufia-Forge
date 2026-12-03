@@ -20,7 +20,16 @@ public partial class L2RandomizerPage : ObservableObject
     [ObservableProperty] private bool _monsters = true, _items = true, _spells = true, _chests = true, _shops = true, _capsules = true,
         _heroes = true, _mapMonsters = true, _entrances, _newStatuses = true, _openWorld, _airship, _miniMap,
         _equipSlots, _oneHit, _anyBoss, _scaleGuardians = true, _shuffleSinistrals, _keyLogic = true, _capsuleRewards = true, _hints = true, _hintShop = true,
-        _ipAttacks, _riddlerNames, _bingo, _noWorldBattles, _randomFinalParty, _monsterSprites, _monsterSkills, _spellGear, _monsterChests;
+        _ipAttacks, _riddlerNames, _bingo, _noWorldBattles, _randomFinalParty, _monsterSprites, _monsterSkills, _spellGear, _monsterChests, _monsterPictures;
+
+    // the songs and monster pictures from other games that come with lufia forge (next to the exe)
+    public static string MusicFolder => Path.Combine(AppContext.BaseDirectory, "Randomizer", "Music");
+    public static string SpritesFolder => Path.Combine(AppContext.BaseDirectory, "Randomizer", "Sprites");
+    public bool HasSongs => Directory.Exists(MusicFolder) && Directory.EnumerateFiles(MusicFolder, "*.mml", SearchOption.AllDirectories).Any();
+    public bool HasPictures => Directory.Exists(SpritesFolder) && Directory.EnumerateFiles(SpritesFolder, "*.png", SearchOption.AllDirectories).Any();
+    public string PicturesText => HasPictures
+        ? "Every monster's battle sprite becomes a random picture from the Sprites folder that comes with Lufia Forge (monsters from other games): each monster its own, no picture used twice, never bigger than its own so every battle still fits. Their names, stats and map looks stay."
+        : $"The Sprites folder isn't there ({SpritesFolder}).";
     // field monsters: as they are, shuffled, chase, ambush, run away. the last battle's song: sinistrals', last battle's, bosses'
     [ObservableProperty] private int _fieldMonsters, _finalSong;
     // the songs (as they are, within their kind, all mixed), EXP and gold: 0 = x1, 1 = x2...
@@ -84,6 +93,7 @@ public partial class L2RandomizerPage : ObservableObject
         RandomFinalParty = RandomFinalParty, IpAttacks = IpAttacks, RiddlerNames = RiddlerNames, Bingo = Bingo, NoWorldBattles = NoWorldBattles,
         Music = (MusicMode)Music, ExpTimes = ExpTimes + 1, GoldTimes = GoldTimes + 1,
         MonsterSprites = MonsterSprites, MonsterSkills = MonsterSkills, SpellGear = SpellGear, HeroLooks = (HeroLookMode)HeroLooks, MonsterChests = MonsterChests,
+        MonsterPictures = MonsterPictures, MusicFolder = MusicFolder, SpritesFolder = SpritesFolder,
     };
 
     private string OutFolder()

@@ -117,7 +117,7 @@ public static partial class L2Randomizer
             var (from, fromBack) = doors[order[i]];
             L2MapInfo.WriteExit(rom, door, from.DestMap, from.DestX, from.DestY);
             foreach (var (map, exit) in fromBack) L2MapInfo.WriteExit(rom, exit, 0, door.X1, door.Y1);
-            report.Spoiler.Add($"Door at ({door.X1},{door.Y1}) (was {L2Maps.Name(rom, door.DestMap).Trim()}) leads to {L2Maps.Name(rom, from.DestMap).Trim()}");
+            report.Add(L2RandomizerReport.Entrances, "World map doors", $"({door.X1},{door.Y1})", "leads to " + PlaceName(rom, from.DestMap), $"(was {PlaceName(rom, door.DestMap)})");
         }
         report.Summary.Add($"Entrances: {moved} dungeon doors on the world map lead to other dungeons of the same land (towns and passages stay).");
     }

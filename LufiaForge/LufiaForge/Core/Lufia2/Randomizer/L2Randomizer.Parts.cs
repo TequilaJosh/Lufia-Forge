@@ -92,7 +92,7 @@ public static partial class L2Randomizer
         }
         report.Summary.Add($"Spells: {moved} learned by other heroes, MP and prices changed.");
         foreach (var s in spells.Where(s => s.LearnBy != 0 && s.Name.Trim().Length > 0))
-            report.Spoiler.Add($"Spell {s.Name.Trim()}: " + string.Join(", ", Enumerable.Range(0, 7).Where(h => (s.LearnBy >> h & 1) != 0).Select(h => L2Rom.Heroes[h])));
+            report.Add(L2RandomizerReport.Spells, "Who learns them", s.Name.Trim(), string.Join(", ", Enumerable.Range(0, 7).Where(h => (s.LearnBy >> h & 1) != 0).Select(h => L2Rom.Heroes[h])));
     }
 
     // the monsters story battles use (bosses): their stats move half as far
@@ -156,7 +156,7 @@ public static partial class L2Randomizer
                 c.Item = catalog.Similar(rng, c.Item, Math.Max(r, 0.2));
                 L2Chests.WriteItem(rom, c);
                 changed++;
-                report.Spoiler.Add($"Chest on map {map:X2} {L2Maps.Name(rom, map).Trim()} ({c.X},{c.Y}): {catalog.Items[c.Item].Name.Trim()}");
+                report.Add(L2RandomizerReport.Treasure, PlaceName(rom, map), $"({c.X},{c.Y})", catalog.Items[c.Item].Name.Trim());
             }
         }
         report.Summary.Add($"Treasure: {changed} chests hold something else ({kept} story items and gold left in place).");
@@ -205,8 +205,10 @@ public static partial class L2Randomizer
             {
                 L2Shops.Rewrite(rom, shop.Id, shop.Look, shop.Mask, newLists);
                 lists++;
-                var names = newLists.Where(kv => kv.Key != 5).SelectMany(kv => kv.Value).Where(i => i < catalog.Items.Count).Select(i => catalog.Items[i].Name.Trim());
-                report.Spoiler.Add($"Shop {shop.Id:X2}: " + string.Join(", ", names));
+                var towns = L2Shops.UsedOn(rom, shop.Id).Select(m => L2Maps.Name(rom, m).Trim()).Where(n => n.Length > 0 && n.All(c => char.IsLetterOrDigit(c) || " '.-".Contains(c))).Distinct().ToList();
+                string where = $"Shop {shop.Id:X2}" + (towns.Count > 0 ? ": " + string.Join(", ", towns) : "");
+                foreach (int i in newLists.Where(kv => kv.Key != 5).SelectMany(kv => kv.Value).Where(i => i < catalog.Items.Count))
+                    report.Add(L2RandomizerReport.Shops, where, catalog.Items[i].Name.Trim(), $"{catalog.Items[i].Price,6} GP");
             }
             catch (Exception ex) { report.Skipped.Add($"Shop {shop.Id:X2}: {ex.Message}"); }
         }
@@ -257,7 +259,7 @@ public static partial class L2Randomizer
                 int type = catalog.Items[item].EquipType, hero = c;
                 words[slot] = catalog.Similar(rng, item, r, it => it.EquipType == type && (it.EquipBy >> hero & 1) != 0);
             }
-            report.Spoiler.Add($"{L2Rom.Heroes[c]} starts with: " + string.Join(", ", words.Take(6).Where(w => w > 0 && w < catalog.Items.Count).Select(w => catalog.Items[w].Name.Trim())));
+            report.Add(L2RandomizerReport.Heroes, "Starting equipment", L2Rom.Heroes[c], string.Join(", ", words.Take(6).Where(w => w > 0 && w < catalog.Items.Count).Select(w => catalog.Items[w].Name.Trim())));
         }
         L2Characters.WriteStart(rom, start);
         report.Summary.Add("Heroes: starting stats, growth and starting equipment changed.");

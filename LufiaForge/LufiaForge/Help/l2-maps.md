@@ -81,7 +81,7 @@ Click the block where the character stands. It starts with sprite `0C`, standing
 
 ### + Point (A)
 
-Click a block to add a preset point. Scenes put the party (Go to another map) or characters (Put a character on a point) on preset points, and the test start and the [Game start](l2-game-start) page start a new game on one. Adding a point turns on the **Points** view.
+Click a block to add a preset point. Scenes put the party (Go to another map) or characters (Put a character on a point) on preset points, and the test start and the [Game start](l2-game-start) page start a new game on one. Pick a point to see what uses it in the inspector: a new game, Go to another map steps from any map, exits that land on it, step-on areas and the steps of this map's events. Adding a point turns on the **Points** view.
 
 ### + Chest (K) and + Hidden item (H)
 

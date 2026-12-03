@@ -186,7 +186,7 @@ public static partial class L2Randomizer
                 L2Characters.WriteStart(rom, newGame);
             }
             int emptied = EmptyStoryChests(rom, catalog, rng, given);
-            report.Spoiler.Add($"Starting with: {string.Join(", ", startSet.Select(i => catalog.Items[i].Name.Trim()))} (what {PlaceName(rom, startRoom.Room.Map)} needs). {emptied} chests that held a key or tool hold something else.");
+            report.Add(L2RandomizerReport.OpenWorld, "The start", "Starting with", $"{string.Join(", ", startSet.Select(i => catalog.Items[i].Name.Trim()))} (what {PlaceName(rom, startRoom.Room.Map)} needs). {emptied} chests that held a key or tool hold something else.");
         }
 
         // six of them free a hero (any room, a little more often an early one), the rest give an item that suits the room
@@ -254,22 +254,22 @@ public static partial class L2Randomizer
         // the way to the end: iris in elcid, then the shrine of daos
         PlaceIris(rom, placed.Select(p => p.Flag).ToList());
         ShrineBattles(rom, options, rng, monsters, report, crew);
-        if (startHero != 0) report.Spoiler.Add($"Starting hero: {starter}. Maxim is freed by a guardian, and joins for the ending if he isn't in the party.");
+        if (startHero != 0) report.Add(L2RandomizerReport.OpenWorld, "The start", "Starting hero", $"{starter}. Maxim is freed by a guardian, and joins for the ending if he isn't in the party.");
 
         report.Summary.Add($"Open world: a new game starts in Elcid with the story over up to the Shrine of Daos, {starter} alone with {(options.KeyLogic ? $"the {catalog.Items[startTool].Name.Trim()}, what the first dungeon needs and the airship" : "every key, the field tools and the airship")}. {placed.Count} guardians wait where the story's bosses were; six of them free a hero{(options.KeyLogic ? $", {given.Count} hand out the other field tools and the keys (in an order the game can always be finished in)" : "")}{(options.CapsuleRewards ? ", seven hold a capsule monster" : "")}. Once all are beaten, Iris in Elcid opens the way to the Shrine of Daos.");
+        int guardianNumber = 0;
         foreach (var p in placed.OrderBy(p => roomLevel[p.Room]))
         {
             var things = p.Gives.Select(g => catalog.Items[g.Item].Name.Trim()).ToList();
             if (p.Hero < 0 && p.Gives.Count == 0 && p.Capsule < 0) things.Add(catalog.Items[p.Item].Name.Trim());
             if (p.Capsule >= 0) things.Add(CapsuleName(rom, p.Capsule) + " (capsule monster)");
-            string reward = string.Join(", ", new[]
-            {
-                things.Count > 0 ? "gives " + string.Join(" + ", things) : "",
-                p.Hero >= 0 ? $"frees {L2Rom.Heroes[p.Hero]} (level {start.Heroes[p.Hero].Level})" : "",
-            }.Where(x => x.Length > 0));
+            string guardian = $"{++guardianNumber:00}. Guardian in {PlaceName(rom, p.Room.Map)}";
+            report.Add(L2RandomizerReport.OpenWorld, guardian, "Level", $"about {p.Level}");
+            report.Add(L2RandomizerReport.OpenWorld, guardian, "Battle", $"{BattleNames(rom, p.Battle, monsters)} (story battle {p.Battle:X2})");
+            if (things.Count > 0) report.Add(L2RandomizerReport.OpenWorld, guardian, "Gives", string.Join(" + ", things));
+            if (p.Hero >= 0) report.Add(L2RandomizerReport.OpenWorld, guardian, "Frees", $"{L2Rom.Heroes[p.Hero]} (level {start.Heroes[p.Hero].Level})");
             if (needs != null && needs.TryGetValue(p, out var need) && need.All.Any())
-                reward += " | needs " + string.Join(", ", need.All.Select(i => catalog.Items[i].Name.Trim()));
-            report.Spoiler.Add($"Guardian in {PlaceName(rom, p.Room.Map)} (about level {p.Level}): story battle {p.Battle:X2} ({BattleNames(rom, p.Battle, monsters)}), {reward}");
+                report.Add(L2RandomizerReport.OpenWorld, guardian, "Needs", string.Join(", ", need.All.Select(i => catalog.Items[i].Name.Trim())));
         }
 
         // hints last: they say where things ended up
@@ -294,7 +294,7 @@ public static partial class L2Randomizer
     private static string PlaceName(RomBuffer rom, int map)
     {
         string name = L2Maps.Name(rom, map).Trim();
-        return name.Length > 0 && !name.Contains('~') ? $"{name} (map {map:X2})" : $"map {map:X2}";
+        return name.Length > 0 && name.All(c => char.IsLetterOrDigit(c) || " '.-".Contains(c)) ? $"{name} (map {map:X2})" : $"map {map:X2}";
     }
 
     // the story event (head, id) of map still starts battle
@@ -718,7 +718,7 @@ public static partial class L2Randomizer
             L2Battle.WriteMonster(rom, m);
             scaled++;
         }
-        report.Spoiler.Add($"Guardians scaled to their rooms: {scaled} kinds of boss.");
+        report.Add(L2RandomizerReport.OpenWorld, "The start", "Guardians", $"scaled to their rooms ({scaled} kinds of boss)");
     }
 
     // the shrine of daos as plain battles: gades on 1F, amon on 3F, erim on 4F, daos on 5F. daos beaten, the others
@@ -732,7 +732,7 @@ public static partial class L2Randomizer
         {
             rng.Shuffle(order);
             SinistralLooks(rom, order);
-            report.Spoiler.Add("Shrine of Daos: " + string.Join(", ", new[] { "1F", "3F", "4F", "5F" }.Select((f, i) => $"{f} {BattleNames(rom, order[i], monsters)}")));
+            foreach (var (floor, i) in new[] { "1F", "3F", "4F", "5F" }.Select((f, i) => (f, i))) report.Add(L2RandomizerReport.OpenWorld, "Shrine of Daos", floor, BattleNames(rom, order[i], monsters));
         }
         int finalSong = options.FinalBattleSong switch { FinalSong.LastBattle => LastBattleSong, FinalSong.Boss => BossSong, _ => SinistralSong };
         string last = BattleNames(rom, order[3], monsters);
@@ -748,7 +748,7 @@ public static partial class L2Randomizer
         if (options.RandomFinalParty)
         {
             finalParty = FinalPartySteps(new Rng(options.Seed, "final party"), crew, out var chosen);
-            report.Spoiler.Add("Last battle party: " + string.Join(", ", chosen.Select(h => L2Rom.Heroes[h])));
+            report.Add(L2RandomizerReport.OpenWorld, "Shrine of Daos", "Last party", string.Join(", ", chosen.Select(h => L2Rom.Heroes[h])));
             report.Summary.Add($"Random last battle: {last} is fought by " + string.Join(", ", chosen.Select(h => L2Rom.Heroes[h])) + ".");
             if (!chosen.Contains(crew.Start))
             {

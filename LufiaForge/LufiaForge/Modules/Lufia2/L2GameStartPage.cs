@@ -32,6 +32,8 @@ public partial class L2GameStartPage : ObservableObject
     [ObservableProperty] private string _flagsNote = "";
     [ObservableProperty] private string _pointNote = "";
     [ObservableProperty] private bool _hasFlags;
+    // power on goes straight into the new game (quick to try) instead of the opening and the title (New game, Continue)
+    [ObservableProperty] private bool _skipTitle;
 
     public void SetRom(RomBuffer rom, MainViewModel main)
     {
@@ -134,8 +136,12 @@ public partial class L2GameStartPage : ObservableObject
         }
         try
         {
-            Status = L2GameStart.Set(_rom, SelectedMap.Value, SelectedCutscene.Choice, SelectedPoint.Value, flags.OrderBy(f => f).ToList()) +
-                     " Play in BizHawk to try it.";
+            string set = L2GameStart.Set(_rom, SelectedMap.Value, SelectedCutscene.Choice, SelectedPoint.Value, flags.OrderBy(f => f).ToList());
+            // a game to share starts with the opening and the title, New game goes here
+            string title = SkipTitle ? " Turning the game on goes straight into it (no title screen, no Continue): untick the box before you share the game."
+                : L2StoryClear.KeepTitle(_rom) ? " The game starts with the opening and the title as usual; New game (also after a game over) starts here."
+                : " This ROM's title code was changed by another patch, so turning the game on goes straight into the new game.";
+            Status = set + title + " Play in BizHawk to try it.";
             _main.NotifyRomModified($"Lufia II: a new game starts on map {SelectedMap.Value:X2}");
         }
         catch (Exception ex) { Status = "Not set: " + ex.Message; }

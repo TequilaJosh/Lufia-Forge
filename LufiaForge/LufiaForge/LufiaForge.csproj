@@ -11,7 +11,7 @@
     <RootNamespace>LufiaForge</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <!-- Bump before each release; the auto-updater compares against GitHub release versions. -->
-    <Version>0.4.0-beta.33</Version>
+    <Version>0.4.0-beta.34</Version>
     <!-- Custom Main (Program.cs) so Velopack can handle install/update hooks before WPF starts. -->
     <StartupObject>LufiaForge.Program</StartupObject>
   </PropertyGroup>
@@ -37,6 +37,9 @@
     <None Update="Help\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Patches\*.txt" Link="licenses\patches\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\native\spc\LICENSE-LGPL-2.1.txt" Link="licenses\lufia_spc-LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- songs and monster pictures from other games for the Lufia II randomizer (the Music and sprites folders) -->
+    <None Include="..\..\Music\**\*.mml" Link="Randomizer\Music\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\sprites\**\*.png" Link="Randomizer\Sprites\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE" Link="licenses\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\LICENSE-HACKS.md" Link="licenses\LICENSE-HACKS.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="licenses\THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />

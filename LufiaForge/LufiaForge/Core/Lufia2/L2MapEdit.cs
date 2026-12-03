@@ -641,9 +641,14 @@ public sealed class L2MapEdit
 
     // test start
 
-    // the map, scene and preset point a new game starts on right now
-    public static (int Map, int Scene, int Point) NewGame(RomBuffer rom) =>
-        (rom.ReadByte(L2StoryClear.NewGameMapAt), rom.ReadByte(L2StoryClear.NewGameSceneAt), rom.ReadByte(L2StoryClear.NewGamePresetAt));
+    // the map, scene and preset point a new game starts on right now: the power-on start when it skips the opening (a
+    // test start), else the title's New game when it was moved, else the game's own (the opening, map 02 scene 01)
+    public static (int Map, int Scene, int Point) NewGame(RomBuffer rom)
+    {
+        var powerOn = L2StoryClear.PowerOnStart(rom);
+        if (powerOn != L2StoryClear.Opening) return powerOn;
+        return L2StoryClear.MenuStart(rom) is { } menu && menu != L2StoryClear.StoryStart ? menu : powerOn;
+    }
 
     // makes a new game start on map at preset point point, with a scene of its own added there (show Maxim, fade in).
     // with play (an event of the map, a stepping-on cutscene) the scene goes on with a copy of that event's steps so it
@@ -689,9 +694,7 @@ public sealed class L2MapEdit
         }
         if ((flags?.Count ?? 0) + (counters?.Count ?? 0) + (place?.Count ?? 0) > 0 || PartyChanges(rom, party).Count > 0 || NewGameLeader(rom) != 0)
             return StartWithFlags(rom, map, id, point, flags, counters, place, party);
-        rom.WriteByte(L2StoryClear.NewGameMapAt, (byte)map);
-        rom.WriteByte(L2StoryClear.NewGameSceneAt, (byte)id);
-        rom.WriteByte(L2StoryClear.NewGamePresetAt, (byte)point);
+        L2StoryClear.WriteStart(rom, map, id, point);
         return $"A new game now starts on map {map:X2} at point {point} (scene {id:X2}).";
     }
 
@@ -747,9 +750,7 @@ public sealed class L2MapEdit
             if (used.Contains(id)) throw new InvalidOperationException("The map has no free scene number.");
             L2EventBlocks.Add(rom, map, L2EventBlocks.SceneList, id, script);
         }
-        rom.WriteByte(L2StoryClear.NewGameMapAt, (byte)map);
-        rom.WriteByte(L2StoryClear.NewGameSceneAt, (byte)id);
-        rom.WriteByte(L2StoryClear.NewGamePresetAt, (byte)point);
+        L2StoryClear.WriteStart(rom, map, id, point);
         var what = new List<string>();
         if (flags?.Count > 0) what.Add("story flag" + (flags.Count > 1 ? "s " : " ") + string.Join(" ", flags.OrderBy(f => f).Select(f => f.ToString("X2"))) + " on");
         if (counters?.Count > 0) what.Add(string.Join(", ", counters.OrderBy(kv => kv.Key).Select(kv => $"counter {kv.Key:X2} = {kv.Value}")));
@@ -793,11 +794,7 @@ public sealed class L2MapEdit
         return false;
     }
 
-    // the game's own start: map 02, scene 01, preset point 06 (the opening)
-    public static void SetNormalStart(RomBuffer rom)
-    {
-        rom.WriteByte(L2StoryClear.NewGameMapAt, 0x02);
-        rom.WriteByte(L2StoryClear.NewGameSceneAt, 0x01);
-        rom.WriteByte(L2StoryClear.NewGamePresetAt, 0x06);
-    }
+    // the game's own start: the opening at power on (map 02, scene 01, preset point 06), the story's start (map 03
+    // scene 02) from the title's New game
+    public static void SetNormalStart(RomBuffer rom) => L2StoryClear.WriteNormalStart(rom);
 }

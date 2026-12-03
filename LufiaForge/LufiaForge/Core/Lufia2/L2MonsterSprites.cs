@@ -289,6 +289,22 @@ public static class L2MonsterSprites
         return Add(rom, width / 8, height / 8, moves, data.Concat(Tiles(width, height, pixels)).ToArray());
     }
 
+    // puts a picture into sprite number sprite instead of what it held: its size, the movement flags, one palette.
+    // for a game sprite no monster uses any more (the randomizer's pictures, once the new numbers run out). the
+    // game's sprites stay packed files, only their contents and their size in the table change
+    public static void ReplaceWithPicture(RomBuffer rom, int sprite, int width, int height, byte[] pixels, IReadOnlyList<int> colours, int moves)
+    {
+        if (SizeProblem(width, height) is { } why) throw new InvalidOperationException(why);
+        if (sprite < 1 || sprite > Count(rom)) throw new ArgumentOutOfRangeException(nameof(sprite));
+        Install(rom);   // (our copy of the size table)
+        var data = new byte[1 + 32];
+        data[0] = 1;
+        for (int c = 0; c < 16; c++) { int colour = c < colours.Count ? colours[c] & 0x7FFF : 0; data[1 + c * 2] = (byte)colour; data[2 + c * 2] = (byte)(colour >> 8); }
+        Write(rom, sprite, data.Concat(Tiles(width, height, pixels)).ToArray());
+        int at = SizeTable(rom) + (sprite - 1 & 0xFF) * 2;
+        rom.WriteBytes(at, new[] { (byte)(width / 8 & 31 | (moves & 7) << 5), (byte)(height / 8 & 31 | (moves >> 3 & 7) << 5) });
+    }
+
     private static int Add(RomBuffer rom, int tilesAcross, int tilesDown, int moves, byte[] data)
     {
         int have = Count(rom);

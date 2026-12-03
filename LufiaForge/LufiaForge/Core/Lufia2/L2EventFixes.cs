@@ -171,6 +171,42 @@ public static class L2EventFixes
         return notes;
     }
 
+    // camera steps (41) that scroll "at once" (speed 0), as file offsets of their speed byte, every map. the game never
+    // does it (its 263 camera steps scroll at 1, 2 or 4): the map isn't drawn where the camera lands and old rows stay
+    // on the screen (checked in the game 2026-12-01, Artemis' map 98 after a battle). test starts (scenes F0 up) too
+    public static List<(int Map, int At)> InstantCameras(RomBuffer rom)
+    {
+        var found = new List<(int, int)>();
+        for (int map = 0; map < L2Maps.Count(rom); map++)
+        {
+            int block = L2Events.Block(rom, map);
+            if (block < 0) continue;
+            List<L2EventBlocks.Entry> lists;
+            try { lists = L2EventBlocks.ReadLists(rom, block); } catch (Exception) { continue; }
+            foreach (var e in lists.Where(e => e.IsScript))
+            {
+                L2EventScript script;
+                try { script = L2EventScript.Read(rom, block + e.Offset, block); } catch (Exception) { continue; }
+                foreach (var step in script.Steps)
+                    if (Is(step, 0x41, 3) && L2EventCommands.CameraForm(step.Bytes) != 4 && (step.Bytes[1] & 0x0F) == 0 && step.At > 0 && !found.Contains((map, step.At + 1)))
+                        found.Add((map, step.At + 1));
+            }
+        }
+        return found;
+    }
+
+    // gives those camera steps speed 4 (same size, written in place). returns the maps changed
+    public static List<int> FixInstantCameras(RomBuffer rom)
+    {
+        var maps = new List<int>();
+        foreach (var (map, at) in InstantCameras(rom))
+        {
+            rom.WriteByte(at, (byte)(rom.ReadByte(at) | 4));
+            if (!maps.Contains(map)) maps.Add(map);
+        }
+        return maps;
+    }
+
     // true if FixArrivals has something to do
     public static bool ArrivalTroubles(RomBuffer rom, int map, IEnumerable<L2Step> steps) =>
         steps.Any(step => Is(step, 0x16, 4) && step.Bytes[1] != map && step.Bytes[1] >= 2 && L2Cutscene.CheckArrival(rom, step.Bytes[1], step.Bytes[2]) is L2Cutscene.ArrivalTrouble.NoScene or L2Cutscene.ArrivalTrouble.NoFadeIn);

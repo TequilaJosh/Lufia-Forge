@@ -24,6 +24,19 @@ Shipped as patches with their readmes in `licenses\patches`. Each keeps its make
 - **Frue Lufia, Spekkio Lufia, Kureji Lufia v8.2 and The Wrath of Foomy**: the Frue Lufia project, built on
   relnqshd's patches and many others' work (`Lufia2_AboutTheProjects.txt`).
 
+## Songs and monster pictures from other games (the Lufia II randomizer)
+
+Shipped in `Randomizer\Music` and `Randomizer\Sprites` for the randomizer's **Songs from other games** and **Monsters
+get pictures from other games**. None of it is Lufia Forge's own work, and it isn't covered by Lufia Forge's MIT
+license:
+
+- **The songs** (`.mml`, 637 of them): fan arrangements in mfvitools MML, made for the Final Fantasy VI randomizers.
+  Arranged by emberling (most of them), Gi Nattak, Rushlight, HoxNorf, Royaken, Cecil188, tsushiy, MetroidQuest and
+  others, as each file's `#ARRANGED` line says. The music itself belongs to the composers and companies of the games
+  each file names in `#ALBUM` and `#COMPOSER`.
+- **The monster pictures** (`.png`, 13,418 of them, one folder per game): sprites from other games. They belong to the
+  makers of those games.
+
 ## Research Lufia Forge builds on
 
 - **L1ME (Lufia 1 Multi Editor)**: its character, item, magic, monster and shop offsets were the starting point
