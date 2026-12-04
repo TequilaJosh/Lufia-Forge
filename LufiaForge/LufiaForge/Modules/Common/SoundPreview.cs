@@ -112,9 +112,13 @@ public static class SoundPreview
     // something is playing (for tests)
     public static bool IsPlaying => _audio != null;
 
+    // something else starts playing (the radio stops then)
+    public static event Action? Stopping;
+
     // stops whatever is playing (leaving an editor, playing something on a Music page)
     public static void Stop()
     {
+        Stopping?.Invoke();
         _timer?.Stop(); _timer = null;
         _audio?.Dispose(); _audio = null;
         Interlocked.Exchange(ref _lastLoud, 0);   // (after the render thread has stopped)

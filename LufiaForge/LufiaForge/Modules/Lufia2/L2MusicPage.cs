@@ -32,6 +32,7 @@ public partial class L2MusicPage : L2Page, ISongEditorHost, IPendingEdits
         Notes = new NoteEditorViewModel(this);
         _playhead = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _playhead.Tick += (_, _) => UpdatePlayhead();
+        Radio = new Common.MusicRadio(new Common.MusicRadio.Station(RadioGameTracks, RadioLibraryTracks, RadioStart, d => L2Songs.Decode(d)));
     }
 
     protected override void OnListRead() { Main?.Register(this); LoadLibrary(); }

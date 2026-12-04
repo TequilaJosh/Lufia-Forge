@@ -7,7 +7,7 @@ The Music page plays the game's songs, changes the instruments a song uses, swap
 ## How the page is laid out
 
 - The **Song list** on the left has the game's 37 song slots (`00`-`24`), named after the name the game keeps inside each song (World map, Town, Battle, Boss 2...).
-- The right side has three tabs: **Song** (listen, instruments, files), **Songs from other games** (fan arrangements to put in your game) and **Notes** (the note editor).
+- The right side has four tabs: **Song** (listen, instruments, files), **Songs from other games** (fan arrangements to put in your game), **Radio** (songs one after another) and **Notes** (the note editor).
 - Edits are saved by themselves: see "How your edits are saved" on the [Characters](l1-characters) page.
 
 Which song a map or event plays is set on the [Events](l1-events) page (command `0A`). This page changes what a song slot sounds like, everywhere the game plays it.
@@ -56,6 +56,17 @@ Each song's instruments become the nearest ones Lufia has (up to 8 loaded ones, 
 > Note: A song from the library can be at most 4,094 bytes: a bigger one would write over the world map's encounter areas in the game, so the quietest channels are left out until it fits. The victory fanfare (song `1F`) only has room for a song's first bars, so only those go in, repeating.
 
 > Tip: The songs are fans' arrangements of other games' music. Credit the arranger (named under the list) when you share your hack, and share it only as a patch. See `LICENSE-HACKS.md` (in Lufia Forge's folder).
+
+## Radio tab
+
+The Radio tab plays songs one after another, like a radio, on the game's own sound driver. Each song plays its start and its loop twice (between 40 seconds and 3 minutes), then fades into the next.
+
+- **This game's songs** plays the songs of the game you're working on (as your project has them now). Silent slots and jingles of a few seconds are left out.
+- **Songs from other games** plays the fan arrangements from the **Songs from other games** tab: the ones its search finds, or all 637 when the search is empty (type a game's name there for a station of that game's songs).
+- **Shuffle** plays them in a random order.
+- **Play radio** starts it, **Back** and **Next** skip, **Stop** stops it. **NOW PLAYING** shows the song, its game and arranger, how long it plays and what's up next.
+
+The radio keeps playing while you work on other pages. Playing anything else (a song on the Song tab, Listen, a sound) stops it.
 
 ## Notes tab
 

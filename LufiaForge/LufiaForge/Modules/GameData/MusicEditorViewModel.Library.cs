@@ -154,4 +154,42 @@ public partial class MusicEditorViewModel
                         (song.Song.Arranged.Length > 0 ? $" Credit {song.Song.Arranged} for the arrangement when you share your hack." : "");
         return true;
     }
+
+    // the radio (Radio tab): the game's songs, or the library's (the ones the search finds)
+    public Common.MusicRadio Radio { get; }
+
+    private List<Common.MusicRadio.Track> RadioGameTracks()
+    {
+        var rom = Ctx?.Rom;
+        if (rom == null) return new();
+        return Enumerable.Range(0, LufiaSound.SongCount).Select(s => new Common.MusicRadio.Track(
+            s < Songs.Count ? Songs[s][4..].Trim() : $"Song {s:X2}", $"Song {s:X2} of this game", () => LufiaCompression.DecompressResource(rom, s, out _))).ToList();
+    }
+
+    private List<Common.MusicRadio.Track> RadioLibraryTracks()
+    {
+        var rom = Ctx?.Rom;
+        var names = _sampleNames;
+        if (rom == null || names == null) return new();
+        // (as the village's song: the slot only gives the header)
+        var current = LufiaCompression.DecompressResource(rom, 0x01, out _);
+        return Library.Select(l => new Common.MusicRadio.Track(TitleOf(l.Song), RadioDetail(l.Song.Song), () =>
+        {
+            var sound = LufiaSound.Create(rom);
+            try { return L1ForeignSongs.BuildChecked(current, l.Song.Song, names, rom, ref sound, out _); }
+            finally { sound?.Dispose(); }
+        })).ToList();
+    }
+
+    internal static string RadioDetail(MmlSong song) =>
+        string.Join(", ", new[] { song.Album, song.Arranged.Length > 0 ? "arranged by " + song.Arranged : "" }.Where(x => x.Length > 0));
+
+    private Common.MusicRadio.IRenderer? RadioStart(byte[] data)
+    {
+        var rom = Ctx?.Rom;
+        if (rom == null || LufiaSound.Create(rom) is not { } sound) return null;
+        try { sound.PlaySongData(data); }
+        catch (Exception) { sound.Dispose(); return null; }
+        return Common.MusicRadio.Wrap(sound, sound.Render);
+    }
 }

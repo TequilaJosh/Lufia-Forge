@@ -56,6 +56,7 @@ public partial class MusicEditorViewModel : GameDataEditorBase, ISongEditorHost
         Notes = new NoteEditorViewModel(this);
         _playhead = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         _playhead.Tick += (_, _) => UpdatePlayhead();
+        Radio = new Common.MusicRadio(new Common.MusicRadio.Station(RadioGameTracks, RadioLibraryTracks, RadioStart, d => SongCodec.Decode(d)));
     }
 
     protected override void OnRomLoaded() { Fill(); SelectedIndex = -1; SelectedIndex = 0; LoadLibrary(); }
@@ -85,7 +86,7 @@ public partial class MusicEditorViewModel : GameDataEditorBase, ISongEditorHost
         SelectedIndex = keepIndex;
     }
 
-    // 0 = Song tab, 1 = Songs from other games, 2 = Notes tab
+    // 0 = Song tab, 1 = Songs from other games, 2 = Radio, 3 = Notes tab
     [ObservableProperty] private int _tabIndex;
     private bool _goingBack;
 

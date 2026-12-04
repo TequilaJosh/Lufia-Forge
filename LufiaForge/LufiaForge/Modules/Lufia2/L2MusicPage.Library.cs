@@ -164,4 +164,40 @@ public partial class L2MusicPage
         }
         catch (Exception ex) { LibraryStatus = "Not written: " + ex.Message; }
     }
+
+    // the radio (Radio tab): the game's songs, or the library's (the ones the search finds)
+    public Common.MusicRadio Radio { get; }
+
+    // library songs play as this song would (a town's: its echo and levels)
+    private const int RadioSlot = 0x02;
+
+    private List<Common.MusicRadio.Track> RadioGameTracks()
+    {
+        var rom = Rom;
+        if (rom == null) return new();
+        return Enumerable.Range(0, L2Songs.Count).Select(s => new Common.MusicRadio.Track(
+            s < Names.Count ? Names[s][4..].Trim() : $"Song {s:X2}", $"Song {s:X2} of this game", () => L2Rom.ReadFile(rom, s))).ToList();
+    }
+
+    private List<Common.MusicRadio.Track> RadioLibraryTracks()
+    {
+        var rom = Rom;
+        var names = _sampleNames;
+        if (rom == null || names == null) return new();
+        return Library.Select(l => new Common.MusicRadio.Track(TitleOf(l.Song), GameData.MusicEditorViewModel.RadioDetail(l.Song.Song), () =>
+        {
+            var sound = L2Sound.Create(rom);
+            try { return L2Randomizer.BuildCheckedForeignSong(rom, RadioSlot, l.Song.Song, names, ref sound, out _); }
+            finally { sound?.Dispose(); }
+        })).ToList();
+    }
+
+    private Common.MusicRadio.IRenderer? RadioStart(byte[] data)
+    {
+        var rom = Rom;
+        if (rom == null || L2Sound.Create(rom) is not { } sound) return null;
+        try { if (!sound.PlaySongData(data)) { sound.Dispose(); return null; } }
+        catch (Exception) { sound.Dispose(); return null; }
+        return Common.MusicRadio.Wrap(sound, sound.Render);
+    }
 }

@@ -6,7 +6,7 @@ The Music page lists Lufia II's songs. You can listen to them as the game plays 
 
 ## The song list
 
-The **Song list** on the left shows the songs `00` to `3E` by number (hex) and name. Pick one and the right side shows it on three tabs: **Song**, **Songs from other games** and **Notes**.
+The **Song list** on the left shows the songs `00` to `3E` by number (hex) and name. Pick one and the right side shows it on four tabs: **Song**, **Songs from other games**, **Radio** and **Notes**.
 
 Which song a map plays is not set here: the map's events do it, with the "Set the map's music" command (usually in the map's start-up script), and a cutscene can play a song for a moment with "Play a song now". See [Events](l2-events).
 
@@ -42,6 +42,17 @@ With **Show its name when it starts** ticked, the song's name and game show at t
 > Note: The victory fanfare (song `1D`) only has room for a song's first bars, so only those go in, repeating. A song bigger than about 4 KB, even with its quietest channels left out, can't go in: it would write over the screen's text in the game.
 
 > Tip: The songs are fans' arrangements of other games' music. Credit the arranger (named under the list) when you share your hack, and share it only as a patch. See `LICENSE-HACKS.md` (in Lufia Forge's folder).
+
+## Radio tab
+
+The Radio tab plays songs one after another, like a radio, on the game's own sound driver. Each song plays its start and its loop twice (between 40 seconds and 3 minutes), then fades into the next.
+
+- **This game's songs** plays the songs of the game you're working on (as your project has them now). Silent slots and jingles of a few seconds are left out.
+- **Songs from other games** plays the fan arrangements from the **Songs from other games** tab: the ones its search finds, or all 637 when the search is empty (type a game's name there for a station of that game's songs).
+- **Shuffle** plays them in a random order.
+- **Play radio** starts it, **Back** and **Next** skip, **Stop** stops it. **NOW PLAYING** shows the song, its game and arranger, how long it plays and what's up next.
+
+The radio keeps playing while you work on other pages. Playing anything else (a song on the Song tab, Listen, a sound) stops it.
 
 ## Notes tab
 
