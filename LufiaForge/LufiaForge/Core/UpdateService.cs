@@ -60,7 +60,22 @@ public static class UpdateService
                                 MessageBoxImage.Information) != MessageBoxResult.Yes)
                 return;
 
-            await manager.DownloadUpdatesAsync(update);
+            // from here on the user said yes, so problems get shown (even from the quiet startup check). the download
+            // can be the whole app (about 200 MB) when the small update can't be used, so a window shows how far it is
+            // (before, nothing showed and closing the app in the meantime lost the update without a word)
+            var progress = ShowProgress(newVersion);
+            try
+            {
+                await manager.DownloadUpdatesAsync(update, p => progress.Dispatcher.BeginInvoke(() => progress.Set(p)));
+            }
+            catch (Exception ex)
+            {
+                progress.Close();
+                MessageBox.Show($"Lufia Forge {newVersion} couldn't be downloaded:\n{ex.Message}\n\nTry Help > Check for Updates again later, or download " +
+                                "LufiaForge-win-Setup.exe from github.com/TequilaJosh/Lufia-Forge-Releases.", "Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            progress.Close();
             if (saveBeforeRestart != null && !await saveBeforeRestart())
             {
                 MessageBox.Show($"Lufia Forge {newVersion} is downloaded, but the project couldn't be saved, so Lufia Forge didn't restart " +
@@ -68,7 +83,12 @@ public static class UpdateService
                                 "again to install it.", "Update Available", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            manager.ApplyUpdatesAndRestart(update);
+            try { manager.ApplyUpdatesAndRestart(update); }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lufia Forge {newVersion} is downloaded but couldn't be installed:\n{ex.Message}\n\nDownload LufiaForge-win-Setup.exe " +
+                                "from github.com/TequilaJosh/Lufia-Forge-Releases to install it by hand.", "Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         catch (Exception ex)
         {
@@ -77,5 +97,42 @@ public static class UpdateService
                 MessageBox.Show($"Could not check for updates:\n{ex.Message}", "Check for Updates",
                                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    // a small window with the download's progress
+    private sealed class ProgressWindow : System.Windows.Window
+    {
+        private readonly System.Windows.Controls.ProgressBar _bar = new() { Height = 18, Minimum = 0, Maximum = 100 };
+        private readonly System.Windows.Controls.TextBlock _text = new() { Margin = new System.Windows.Thickness(0, 0, 0, 8) };
+        private readonly string _version;
+
+        public ProgressWindow(string version)
+        {
+            _version = version;
+            Title = "Updating Lufia Forge";
+            Width = 380; SizeToContent = System.Windows.SizeToContent.Height;
+            ResizeMode = System.Windows.ResizeMode.NoResize;
+            WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner;
+            var panel = new System.Windows.Controls.StackPanel { Margin = new System.Windows.Thickness(16) };
+            panel.Children.Add(_text); panel.Children.Add(_bar);
+            panel.Children.Add(new System.Windows.Controls.TextBlock { Text = "Lufia Forge restarts when it's done. Keep it open until then.", Margin = new System.Windows.Thickness(0, 8, 0, 0), Opacity = 0.7 });
+            Content = panel;
+            Set(0);
+        }
+
+        public void Set(int percent)
+        {
+            _bar.Value = percent;
+            _text.Text = $"Downloading Lufia Forge {_version}... {percent}%";
+        }
+    }
+
+    private static ProgressWindow ShowProgress(string version)
+    {
+        var window = new ProgressWindow(version);
+        var owner = Application.Current?.MainWindow;
+        if (owner != null && owner.IsVisible) window.Owner = owner;
+        window.Show();
+        return window;
     }
 }
