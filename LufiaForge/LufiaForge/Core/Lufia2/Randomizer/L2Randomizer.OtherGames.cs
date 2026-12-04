@@ -79,7 +79,7 @@ public static partial class L2Randomizer
     }
 
     // how far apart two General MIDI programs sound: 0 the same, 1 the same family, 2 a related family, 4 otherwise
-    private static int GmDistance(int a, int b)
+    internal static int GmDistance(int a, int b)
     {
         if (a == b) return 0;
         int fa = a / 8, fb = b / 8;

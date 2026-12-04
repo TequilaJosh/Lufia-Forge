@@ -7,7 +7,7 @@ The Music page plays the game's songs, changes the instruments a song uses, swap
 ## How the page is laid out
 
 - The **Song list** on the left has the game's 37 song slots (`00`-`24`), named after the name the game keeps inside each song (World map, Town, Battle, Boss 2...).
-- The right side has two tabs: **Song** (listen, instruments, files) and **Notes** (the note editor).
+- The right side has three tabs: **Song** (listen, instruments, files), **Songs from other games** (fan arrangements to put in your game) and **Notes** (the note editor).
 - Edits are saved by themselves: see "How your edits are saved" on the [Characters](l1-characters) page.
 
 Which song a map or event plays is set on the [Events](l1-events) page (command `0A`). This page changes what a song slot sounds like, everywhere the game plays it.
@@ -41,6 +41,21 @@ The box lists the instruments the song loads, as hex numbers. Each song plays it
 > Tip: Keep the `loopStart` and `loopEnd` markers to say where the song repeats; without them the whole song repeats. Lufia-only settings (echo, tuning, ties) travel as `lufia:` text events: leave them in place.
 
 If a song grows too big for its old space, Lufia Forge asks to expand the ROM to 2 MB.
+
+## Songs from other games tab
+
+637 fan arrangements of other games' music come with Lufia Forge (the same songs Lufia II's [Randomizer](l2-randomizer) uses). Any of them can go into your game in place of one of its songs.
+
+1. Pick the song to replace in the **Song list** on the left.
+2. Type in **Search** to find a song by its title, game, composer or arranger, and pick it. The line under the list names its game, composer and arranger.
+3. **Listen** plays it the way it would sound in the game, with Lufia's own instruments on the game's sound driver. Nothing is written yet. **Stop** stops it.
+4. **Put it in the song picked** replaces the song after asking. The song is played through on the game's sound driver first, so one that would stop the music isn't written. Edit > Undo takes it back.
+
+Each song's instruments become the nearest ones Lufia has (up to 8 loaded ones, like the game's songs), its drums go on drum channels, and every channel repeats in step.
+
+> Note: A song from the library can be at most 4,094 bytes: a bigger one would write over the world map's encounter areas in the game, so the quietest channels are left out until it fits. The victory fanfare (song `1F`) only has room for a song's first bars, so only those go in, repeating.
+
+> Tip: The songs are fans' arrangements of other games' music. Credit the arranger (named under the list) when you share your hack, and share it only as a patch. See `LICENSE-HACKS.md` (in Lufia Forge's folder).
 
 ## Notes tab
 

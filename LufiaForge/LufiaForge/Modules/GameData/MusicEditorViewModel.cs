@@ -58,7 +58,7 @@ public partial class MusicEditorViewModel : GameDataEditorBase, ISongEditorHost
         _playhead.Tick += (_, _) => UpdatePlayhead();
     }
 
-    protected override void OnRomLoaded() { Fill(); SelectedIndex = -1; SelectedIndex = 0; }
+    protected override void OnRomLoaded() { Fill(); SelectedIndex = -1; SelectedIndex = 0; LoadLibrary(); }
 
     // a song's English name from its internal name ("" for one the game doesn't have)
     public static string SongName(RomBuffer rom, int song)
@@ -85,7 +85,7 @@ public partial class MusicEditorViewModel : GameDataEditorBase, ISongEditorHost
         SelectedIndex = keepIndex;
     }
 
-    // 0 = Song tab, 1 = Notes tab (the footer's Apply writes what that tab edits)
+    // 0 = Song tab, 1 = Songs from other games, 2 = Notes tab
     [ObservableProperty] private int _tabIndex;
     private bool _goingBack;
 
