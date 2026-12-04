@@ -11,7 +11,11 @@ namespace LufiaForge.Modules.Common;
 public partial class MusicRadio : ObservableObject
 {
     // a song on the radio. Build makes its data (null = skip it); it may run on a background thread
-    public sealed record Track(string Title, string Detail, Func<byte[]?> Build);
+    public sealed record Track(string Title, string Detail, Func<byte[]?> Build)
+    {
+        // its line in the playlist
+        public string Text => Detail.Length > 0 ? $"{Title}  -  {Detail}" : Title;
+    }
 
     // what the page gives the radio: its game's tracks, the library's tracks, how to start the driver on song
     // data (null when it won't play) and how to read the song back (for its length)
@@ -32,7 +36,9 @@ public partial class MusicRadio : ObservableObject
     private const double FadeSeconds = 4, MinSeconds = 40, MaxSeconds = 180, ShortJingle = 6;
 
     private readonly Station _station;
-    private List<Track> _queue = new();
+    // the songs in the order they play (shuffled or not), and the station they're from
+    private List<Track> _queue = new(), _inOrder = new();
+    private bool? _queueOtherGames;
     private int _at = -1;
     private int _generation;
     private Task<(byte[]? Data, int Index)>? _next;
@@ -56,6 +62,11 @@ public partial class MusicRadio : ObservableObject
     [ObservableProperty] private string _upNext = "";
     [ObservableProperty] private string _radioStatus = "";
 
+    // the playlist (what the list shows) and the song playing in it. picking a song in the list plays it
+    public System.Collections.ObjectModel.ObservableCollection<Track> Playlist { get; } = new();
+    [ObservableProperty] private Track? _current;
+    private bool _settingCurrent;
+
     public MusicRadio(Station station)
     {
         _station = station;
@@ -67,37 +78,127 @@ public partial class MusicRadio : ObservableObject
     // the other station's button
     public bool GameSongs { get => !OtherGames; set => OtherGames = !value; }
 
-    // another station picked while it plays: start over on it
-    partial void OnOtherGamesChanged(bool value) { OnPropertyChanged(nameof(GameSongs)); if (IsOn) StartRadio(); }
+    // a station button clicked ("game" or "other"). both buttons get told again, so clicking the one that's
+    // already picked doesn't leave it looking unpicked
+    [RelayCommand]
+    private void PickStation(string which)
+    {
+        OtherGames = which == "other";
+        OnPropertyChanged(nameof(OtherGames));
+        OnPropertyChanged(nameof(GameSongs));
+    }
+
+    // another station picked: its songs in the list, and if the radio is on, they start playing
+    partial void OnOtherGamesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(GameSongs));
+        if (IsOn) StartRadio(); else LoadPlaylist();
+    }
+
+    // shuffle switched: the songs get mixed (or back in order), the one playing stays first
+    partial void OnShuffleChanged(bool value)
+    {
+        if (_inOrder.Count == 0) return;
+        var playing = IsOn && _at >= 0 && _at < _queue.Count ? _queue[_at] : null;
+        _queue = _inOrder.ToList();
+        if (value) Mix(_queue);
+        if (playing != null) { _queue.Remove(playing); _queue.Insert(0, playing); _at = 0; Prefetch(); }
+        else _at = -1;
+        ShowPlaylist();
+    }
+
+    partial void OnCurrentChanged(Track? value)
+    {
+        if (_settingCurrent || value == null) return;
+        PlayTrack(value);
+    }
+
+    private void SetCurrent(Track? track)
+    {
+        _settingCurrent = true;
+        try { Current = track; }
+        finally { _settingCurrent = false; }
+    }
 
     private bool _starting;
+
+    // reads the station's songs into the playlist (the view calls it when it shows, so the list is there before
+    // anything plays; the songs from other games follow their tab's search). false when there are none
+    public bool LoadPlaylist() => ReadTracks() is { } tracks && LoadPlaylist(tracks);
+
+    private List<Track>? ReadTracks()
+    {
+        try { return OtherGames ? _station.LibraryTracks() : _station.GameTracks(); }
+        catch (Exception ex) { RadioStatus = "The songs couldn't be read: " + ex.Message; return null; }
+    }
+
+    private bool LoadPlaylist(List<Track> tracks)
+    {
+        _inOrder = tracks;
+        _queue = tracks.ToList();
+        if (Shuffle) Mix(_queue);
+        _queueOtherGames = OtherGames;
+        _at = -1;
+        _next = null;
+        ShowPlaylist();
+        if (tracks.Count == 0)
+        {
+            RadioStatus = OtherGames ? "No songs from other games to play (are they still being read, or does the search on their tab find nothing?)." : "No songs to play.";
+            return false;
+        }
+        RadioStatus = OtherGames ? $"{_queue.Count} songs from other games." : $"{_queue.Count} songs of this game.";
+        return true;
+    }
+
+    // the list again while the radio is off (a search typed in the meantime, the project changed)
+    // (the same songs as before keep their order)
+    public void EnsurePlaylist()
+    {
+        if (IsOn || ReadTracks() is not { } tracks) return;
+        if (_queueOtherGames == OtherGames && tracks.Count > 0 && tracks.Select(t => (t.Title, t.Detail)).SequenceEqual(_inOrder.Select(t => (t.Title, t.Detail)))) return;
+        LoadPlaylist(tracks);
+    }
+
+    private void ShowPlaylist()
+    {
+        Playlist.Clear();
+        foreach (var t in _queue) Playlist.Add(t);
+        SetCurrent(IsOn && _at >= 0 && _at < _queue.Count ? _queue[_at] : null);
+    }
 
     [RelayCommand]
     public void StartRadio()
     {
         if (!SpcNative.Available) { RadioStatus = "The sound chip emulator (lufia_spc.dll) isn't available."; return; }
-        List<Track> tracks;
-        try { tracks = OtherGames ? _station.LibraryTracks() : _station.GameTracks(); }
-        catch (Exception ex) { RadioStatus = "The songs couldn't be read: " + ex.Message; return; }
-        if (tracks.Count == 0)
-        {
-            RadioStatus = OtherGames ? "No songs from other games to play (are they still being read, or does the search on their tab find nothing?)." : "No songs to play.";
-            return;
-        }
+        if (IsOn || _queue.Count == 0 || _queueOtherGames != OtherGames) { StopSound(); if (!LoadPlaylist()) return; }
+        TurnOn();
+        _at = -1;
+        _ = Advance(1);
+    }
+
+    // plays a song of the playlist (turns the radio on if it's off)
+    public void PlayTrack(Track track)
+    {
+        if (!SpcNative.Available) { RadioStatus = "The sound chip emulator (lufia_spc.dll) isn't available."; return; }
+        int index = _queue.IndexOf(track);
+        if (index < 0) return;
+        if (!IsOn) TurnOn();
+        _at = index - 1;
+        _next = null;
+        _ = Advance(1);
+    }
+
+    private void TurnOn()
+    {
         // one radio at a time (lufia 1's page and lufia 2's each have one)
         if (_playing != null && _playing != this) _playing.StopRadio();
         _starting = true;
         try { SoundPreview.Stop(); }
         finally { _starting = false; }
-        _queue = tracks;
-        if (Shuffle) Mix(_queue);
-        _at = -1;
         _generation++;
         _next = null;
         IsOn = true;
         _playing = this;
-        RadioStatus = OtherGames ? $"{_queue.Count} songs from other games." : $"{_queue.Count} songs of this game.";
-        _ = Advance(1);
     }
 
     [RelayCommand]
@@ -109,13 +210,19 @@ public partial class MusicRadio : ObservableObject
     [RelayCommand]
     public void StopRadio()
     {
+        StopSound();
+        IsOn = false;
+        if (_playing == this) _playing = null;
+        NowPlaying = ""; NowDetail = ""; UpNext = "";
+        SetCurrent(null);
+    }
+
+    private void StopSound()
+    {
         _generation++;
         _timer.Stop();
         Silence();
         _next = null;
-        IsOn = false;
-        if (_playing == this) _playing = null;
-        NowPlaying = ""; NowDetail = ""; UpNext = "";
     }
 
     private void Silence()
@@ -130,16 +237,28 @@ public partial class MusicRadio : ObservableObject
         for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); }
     }
 
+    // the next song gets made while this one plays
+    private void Prefetch()
+    {
+        if (_queue.Count == 0) { _next = null; UpNext = ""; return; }
+        int after = Wrap(_at + 1);
+        var track = _queue[after];
+        _next = Task.Run(() => (Make(track), after));
+        UpNext = "Up next: " + track.Title;
+    }
+
     // moves to the next (step 1) or the one before (-1) that plays, and starts it
     private async Task Advance(int step)
     {
         int generation = ++_generation;
         _timer.Stop();
+        var skipped = new List<string>();
         for (int tries = 0; tries < _queue.Count; tries++)
         {
             int index = Wrap(_at + step);
             byte[]? data;
             NowPlaying = _queue[index].Title; NowDetail = "Tuning in..."; UpNext = "";
+            SetCurrent(_queue[index]);
             if (_next != null && step > 0)
             {
                 var (made, madeFor) = await _next;
@@ -151,16 +270,21 @@ public partial class MusicRadio : ObservableObject
             _at = index;
             if (data != null && Play(_queue[index], data))
             {
-                // the next one gets made while this one plays
-                int after = Wrap(index + 1);
-                if (after == 0 && Shuffle && step > 0) { var keep = _queue[index]; Mix(_queue); _queue.Remove(keep); _queue.Insert(0, keep); _at = 0; after = 1 % _queue.Count; }
-                var track = _queue[after];
-                _next = Task.Run(() => (Make(track), after));
-                UpNext = "Up next: " + track.Title;
+                if (skipped.Count > 0)
+                    RadioStatus = $"Skipped {string.Join(", ", skipped.Take(3).Select(t => $"\"{t}\""))}{(skipped.Count > 3 ? " and more" : "")}: no notes, or only a few seconds long.";
+                else if (RadioStatus.StartsWith("Skipped")) RadioStatus = $"{_queue.Count} songs.";
+                // round the list once: a new mix for the next time round (the one playing stays first)
+                if (Wrap(index + 1) == 0 && Shuffle && step > 0 && _queue.Count > 2)
+                {
+                    var keep = _queue[index];
+                    Mix(_queue); _queue.Remove(keep); _queue.Insert(0, keep); _at = 0;
+                    ShowPlaylist();
+                }
+                Prefetch();
                 return;
             }
             // it won't play: on to the one after it
-            _at = index;
+            skipped.Add(_queue[index].Title);
             step = step > 0 ? 1 : -1;
         }
         RadioStatus = "None of the songs would play.";

@@ -79,38 +79,9 @@
                 </DockPanel>
             </TabItem>
             <TabItem Header="Radio" Style="{StaticResource LufiaTabItem}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding Radio}">
-                    <StackPanel Margin="4,12,12,0">
-                        <Border Style="{StaticResource GdCard}" HorizontalAlignment="Left" MaxWidth="680">
-                            <StackPanel>
-                                <TextBlock Text="RADIO" Style="{StaticResource GdSection}"/>
-                                <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                           Text="Plays songs one after another on the game's own sound driver: each one plays its start and its loop twice, then fades into the next. It keeps playing while you work on other pages; playing anything else stops it."/>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <RadioButton Content="This game's songs" GroupName="RadioStation" Style="{StaticResource LufiaToolRadio}" IsChecked="{Binding GameSongs}" Margin="0,0,6,0"/>
-                                    <RadioButton Content="Songs from other games" GroupName="RadioStation" Style="{StaticResource LufiaToolRadio}" IsChecked="{Binding OtherGames}"
-                                                 ToolTip="The songs the search on the Songs from other games tab finds (all of them when it's empty)"/>
-                                </StackPanel>
-                                <CheckBox Content="Shuffle" IsChecked="{Binding Shuffle}" Style="{StaticResource GdCheck}" Margin="0,0,0,10"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="▶ Play radio" Style="{StaticResource LufiaButtonGold}" Command="{Binding StartRadioCommand}" Margin="0,0,8,0"/>
-                                    <Button Content="◀ Back" Style="{StaticResource LufiaButton}" Command="{Binding PreviousSongCommand}" Margin="0,0,8,0" IsEnabled="{Binding IsOn}"/>
-                                    <Button Content="Next ▶" Style="{StaticResource LufiaButton}" Command="{Binding NextSongCommand}" Margin="0,0,8,0" IsEnabled="{Binding IsOn}"/>
-                                    <Button Content="■ Stop" Style="{StaticResource LufiaButton}" Command="{Binding StopRadioCommand}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource GdCard}" HorizontalAlignment="Left" MaxWidth="680" MinWidth="420">
-                            <StackPanel>
-                                <TextBlock Text="NOW PLAYING" Style="{StaticResource GdSection}"/>
-                                <TextBlock Text="{Binding NowPlaying}" Style="{StaticResource GdHint}" FontSize="16" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding NowDetail}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                <TextBlock Text="{Binding UpNext}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                <TextBlock Text="{Binding RadioStatus}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
+                <common:PopOutHost Title="Radio" Key="l2music.radio" WindowSize="560,700" HorizontalAlignment="Left" MaxWidth="680" ButtonMargin="0,14,96,0">
+                    <common:MusicRadioView DataContext="{Binding Radio}"/>
+                </common:PopOutHost>
             </TabItem>
             <TabItem Header="Notes" Style="{StaticResource LufiaTabItem}">
                 <DockPanel>

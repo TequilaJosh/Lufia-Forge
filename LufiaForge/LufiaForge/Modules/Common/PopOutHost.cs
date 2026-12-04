@@ -35,6 +35,12 @@ public class PopOutHost : ContentControl
     // where the pop-out button sits in the top right corner (moved in where it would cover another button)
     public Thickness ButtonMargin { get => (Thickness)GetValue(ButtonMarginProperty); set => SetValue(ButtonMarginProperty, value); }
 
+    public static readonly DependencyProperty WindowSizeProperty = DependencyProperty.Register(
+        nameof(WindowSize), typeof(System.Windows.Size), typeof(PopOutHost), new PropertyMetadata(new System.Windows.Size(900, 650)));
+
+    // the smallest size its window opens at (sections that need less room ask for less)
+    public System.Windows.Size WindowSize { get => (System.Windows.Size)GetValue(WindowSizeProperty); set => SetValue(WindowSizeProperty, value); }
+
     private static readonly DependencyPropertyKey IsPoppedOutKey = DependencyProperty.RegisterReadOnly(
         nameof(IsPoppedOut), typeof(bool), typeof(PopOutHost), new PropertyMetadata(false));
     public static readonly DependencyProperty IsPoppedOutProperty = IsPoppedOutKey.DependencyProperty;
@@ -97,7 +103,10 @@ public class PopOutHost : ContentControl
     }
 
     private void PopOut_Click(object sender, RoutedEventArgs e) => PopOut();
-    private void Return_Click(object sender, RoutedEventArgs e) => _window?.Close();
+    private void Return_Click(object sender, RoutedEventArgs e) => PutBack();
+
+    // closes its window, the section goes back where it was
+    public void PutBack() => _window?.Close();
 
     private string PlaceKey => "popout." + (Key ?? Title);
 
@@ -108,8 +117,8 @@ public class PopOutHost : ContentControl
         if (Content is not UIElement body) return;
         var owner = Window.GetWindow(this);
         // at least a good size to work in (you usually pop a section out to get more room), at most the screen
-        double width = Math.Min(Math.Max(ActualWidth, 900), SystemParameters.WorkArea.Width - 60);
-        double height = Math.Min(Math.Max(ActualHeight, 650), SystemParameters.WorkArea.Height - 60);
+        double width = Math.Min(Math.Max(ActualWidth, WindowSize.Width), SystemParameters.WorkArea.Width - 60);
+        double height = Math.Min(Math.Max(ActualHeight, WindowSize.Height), SystemParameters.WorkArea.Height - 60);
         Point topLeft = IsVisible ? PointToScreen(new Point(0, 0)) : new Point(100, 100);
         // screen pixels to WPF units
         if (PresentationSource.FromVisual(this)?.CompositionTarget is { } target) topLeft = target.TransformFromDevice.Transform(topLeft);

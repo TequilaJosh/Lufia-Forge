@@ -49,8 +49,10 @@ The Radio tab plays songs one after another, like a radio, on the game's own sou
 
 - **This game's songs** plays the songs of the game you're working on (as your project has them now). Silent slots and jingles of a few seconds are left out.
 - **Songs from other games** plays the fan arrangements from the **Songs from other games** tab: the ones its search finds, or all 637 when the search is empty (type a game's name there for a station of that game's songs).
-- **Shuffle** plays them in a random order.
+- **Shuffle** plays them in a random order. Switching it while a song plays keeps that song going and mixes (or sorts) the rest.
 - **Play radio** starts it, **Back** and **Next** skip, **Stop** stops it. **NOW PLAYING** shows the song, its game and arranger, how long it plays and what's up next.
+- **PLAYLIST** lists the station's songs in the order they play, before you start it too. Click any song to play it (this starts the radio if it's off); the radio goes on from there. The song playing is highlighted.
+- **Pop out** puts the radio in a window of its own, so you can keep it next to whatever page you work on. **Put back** (or closing that window) brings it back to the tab. The window remembers where you put it.
 
 The radio keeps playing while you work on other pages. Playing anything else (a song on the Song tab, Listen, a sound) stops it.
 

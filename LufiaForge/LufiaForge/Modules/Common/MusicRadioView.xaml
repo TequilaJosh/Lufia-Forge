@@ -1,0 +1,66 @@
+<UserControl x:Class="LufiaForge.Modules.Common.MusicRadioView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LufiaForge;component/Modules/GameData/GameDataStyles.xaml"/>
+    </UserControl.Resources>
+    <!-- the Music pages' radio (both games): its buttons, what's playing and the playlist. DataContext = a MusicRadio -->
+    <DockPanel Margin="4,12,12,6">
+        <Border DockPanel.Dock="Top" Style="{StaticResource GdCard}">
+            <StackPanel>
+                <DockPanel>
+                    <Button x:Name="PopButton" DockPanel.Dock="Right" Content="Pop out" Style="{StaticResource LufiaButton}" Click="Pop_Click" VerticalAlignment="Top"
+                            ToolTip="Put the radio in a window of its own (closing that window puts it back here)"/>
+                    <TextBlock Text="RADIO" Style="{StaticResource GdSection}"/>
+                </DockPanel>
+                <TextBlock Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,0,0,10"
+                           Text="Plays songs one after another on the game's own sound driver: each one plays its start and its loop twice, then fades into the next. Click a song in the playlist to play it. It keeps playing while you work on other pages; playing anything else stops it."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <!-- (toggle buttons, not a radio group: a group's two-way bindings came up with neither one picked) -->
+                    <ToggleButton Content="This game's songs" Style="{StaticResource LufiaToolButton}" IsChecked="{Binding GameSongs, Mode=OneWay}"
+                                  Command="{Binding PickStationCommand}" CommandParameter="game" Margin="0,0,6,0"/>
+                    <ToggleButton Content="Songs from other games" Style="{StaticResource LufiaToolButton}" IsChecked="{Binding OtherGames, Mode=OneWay}"
+                                  Command="{Binding PickStationCommand}" CommandParameter="other"
+                                  ToolTip="The songs the search on the Songs from other games tab finds (all of them when it's empty)"/>
+                </StackPanel>
+                <CheckBox Content="Shuffle" IsChecked="{Binding Shuffle}" Style="{StaticResource GdCheck}" Margin="0,0,0,10"/>
+                <WrapPanel>
+                    <Button Content="▶ Play radio" Style="{StaticResource LufiaButtonGold}" Command="{Binding StartRadioCommand}" Margin="0,0,8,4"/>
+                    <Button Content="◀ Back" Style="{StaticResource LufiaButton}" Command="{Binding PreviousSongCommand}" Margin="0,0,8,4" IsEnabled="{Binding IsOn}"/>
+                    <Button Content="Next ▶" Style="{StaticResource LufiaButton}" Command="{Binding NextSongCommand}" Margin="0,0,8,4" IsEnabled="{Binding IsOn}"/>
+                    <Button Content="■ Stop" Style="{StaticResource LufiaButton}" Command="{Binding StopRadioCommand}" Margin="0,0,0,4"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Style="{StaticResource GdCard}">
+            <StackPanel>
+                <TextBlock Text="NOW PLAYING" Style="{StaticResource GdSection}"/>
+                <TextBlock Text="{Binding NowPlaying}" Style="{StaticResource GdHint}" FontSize="16" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding NowDetail}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <TextBlock Text="{Binding UpNext}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <TextBlock Text="{Binding RadioStatus}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource GdCard}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                    <TextBlock Text="PLAYLIST" Style="{StaticResource GdSection}"/>
+                    <TextBlock Style="{StaticResource GdHint}" Margin="8,0,0,0" VerticalAlignment="Top">
+                        <Run Text="{Binding Playlist.Count, Mode=OneWay}"/><Run Text=" songs, in the order they play"/>
+                    </TextBlock>
+                </StackPanel>
+                <ListBox x:Name="List" ItemsSource="{Binding Playlist}" SelectedItem="{Binding Current}" Style="{StaticResource GdRecordList}"
+                         MinHeight="160" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,1,0,1" ToolTip="Click to play it">
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource GdHint}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>
