@@ -194,7 +194,10 @@ public static class L2EventCommands
         (0x81, "Step back up"), (0x82, "Step back down"), (0x83, "Step back left"), (0x84, "Step back right"),
         (0x85, "Vanish in a flash (warp out)"), (0x86, "Appear in a flash (warp in)"), (0x87, "Blink out and back"),
         (0x88, "Slide slowly up"), (0x89, "Slide slowly down"), (0x8A, "Slide slowly left"), (0x8B, "Slide slowly right"),
-        (0x8C, "Tremble (slow, keeps going)"), (0x8D, "Tremble (fast, keeps going)"), (0x8F, "Shake (keeps going)"), (0x90, "Shake, other pose (keeps going)"),
+        (0x8C, "Tremble (slow, keeps going until Stop the action)"), (0x8D, "Tremble (fast, keeps going until Stop the action)"),
+        // 8E's motion script is a lone 00 (action over): the game ends map 7D's tremble with it
+        (0x8E, "Stop the action (ends a tremble or shake)"),
+        (0x8F, "Shake (keeps going until Stop the action)"), (0x90, "Shake, other pose (keeps going until Stop the action)"),
         (0x91, "Fly off up-left"), (0x92, "Ride along with another character (spinning)"), (0x93, "Ride along with another character"),
         (0x94, "Walk up through anything"), (0x95, "Walk down through anything"), (0x96, "Walk left through anything"), (0x97, "Walk right through anything"),
         (0x9A, "Jump 2 tiles up (with a sound)"), (0x9B, "Rocket off into the sky"), (0x9C, "Do nothing for a second"), (0x9D, "Slide one tile up slowly"));
@@ -446,7 +449,8 @@ public static class L2EventCommands
 
         // character actions
         One(0xA3, "A character does an action", Moves, (b, w) => $"{Cap(w.Who(b[1]))}: {Opt(Actions, b[2]).ToLowerInvariant()}", new byte[] { 0xA3, 0x00, 0x64 },
-            "Follow it with \"Wait for the action\" to wait until it's done.", ps: new[] { Who(1), Pk("action", 2, Actions) });
+            "Follow it with \"Wait for the action\" to wait until it's done. A tremble or shake keeps going (don't wait for it, the event would never go on): " +
+            "end it with the action \"Stop the action\" (or any other action).", ps: new[] { Who(1), Pk("action", 2, Actions) });
         One(0x86, "A character acts toward the leader's facing", Moves, (b, w) => $"{Cap(w.Who(b[1]))}: {Opt(ActionGroups, b[2]).ToLowerInvariant()} (turned the way the leader faces)",
             new byte[] { 0x86, 0x00, 0x64 }, "The action's up/down/left/right version is picked by the way the party leader faces.", ps: new[] { Who(1), Pk("action", 2, ActionGroups) });
         One(0x89, "Wait for the action", Moves, (b, w) => $"Wait until {w.Who(b[1])} finishes the action", new byte[] { 0x89, 0x00 }, "Then holds the character still.",
