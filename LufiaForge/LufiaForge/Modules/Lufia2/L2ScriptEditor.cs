@@ -1341,9 +1341,13 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     }
 
     // adds a command from the menu at at (-1 = InsertIndex)
-    public void AddCommand(L2CommandDef def, int at = -1)
+    public void AddCommand(L2CommandDef def, int at = -1) => AddCommand(def, def.Template, at);
+
+    // the same with other starting bytes (a menu item that's one setting of a command, like "stops its action")
+    public void AddCommand(L2CommandDef def, byte[]? template, int at = -1)
     {
-        if (def.Template == null) return;
+        if (template == null) return;
+        if (template != def.Template) { Insert(at, new L2Step { Bytes = WithMapCharacters(def, (byte[])template.Clone()) }); return; }
         if (def.Ops[0] == 0x10) { AddText(new byte[] { 0x10, 0x02, 0, 0, 0, 0 }, "Is that so?\nYes\nNo", 0x0B, at); return; }
         if (L2EventScript.TextOpeners.Contains(def.Template[0])) { AddText(def.Template, "...", 0x01, at); return; }
         // a ring comes with what the game always does with one: it turns, closes in and goes, and the event waits for it

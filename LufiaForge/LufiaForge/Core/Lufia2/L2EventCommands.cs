@@ -461,9 +461,14 @@ public static class L2EventCommands
         One(0x9D, "A character flickers away", Moves, (b, w) => $"{Cap(w.Who(b[1]))} flickers and vanishes", new byte[] { 0x9D, 0x50 }, "", ps: Who(1));
         One(0xBF, "A character rides along with another", Moves, (b, w) => $"{Cap(w.Who(b[3]))} rides along with {w.Who(b[2])}", new byte[] { 0xBF, 0x93, 0x50, 0x51 },
             "", ps: new[] { Who(3, "rider"), Who(2, "carried by"), Pk("how", 1, L((0x93, "still"), (0x92, "spinning"))) });
-        One(0x8C, "Action settings", Moves, (b, w) => $"Action settings for {w.Who(b[1])}: {b[2]:X2}, {b[3]:X2}", new byte[] { 0x8C, 0x00, 0x0A, 0x00 },
-            "Used before \"Hold up an item\" (the second value picks what is shown) and the sprite-change action.", 'D',
-            ps: new[] { Who(1), P("first", L2Kind.Hex, 2), P("second", L2Kind.Hex, 3) });
+        // 8C who a b: $7FE5CE = a, $7FE5A6 = b. "hold up an item" makes object 08 with graphics set a and frame b (the
+        // game: 20 uses, all Maxim right before 86 00 40; a = 0A ordinary items, b 00-17; 0C 16 18 1A 1B = story items).
+        // the sprite-change action (1C) gives the character sprite b
+        One(0x8C, "Action settings", Moves, (b, w) => $"Action settings for {w.Who(b[1])}: picture set {b[2]:X2}, picture {b[3]:X2}", new byte[] { 0x8C, 0x00, 0x0A, 0x00 },
+            "Picks the picture the character shows with the next \"Hold up an item\": the picture set (0A = the ordinary item pictures; the game's story items use 0C, 16, 18, 1A, 1B) " +
+            "and the picture in it (00-17 in set 0A). The game always puts it right before \"Hold up an item\". " +
+            "The action \"Change to the sprite set by the action settings\" gives the character the sprite numbered by Picture.", 'D',
+            ps: new[] { Who(1), P("picture set", L2Kind.Hex, 2), P("picture", L2Kind.Hex, 3) });
         One(0xC6, "Play an animation on a character", Moves, (b, w) => $"Animation {b[1]:X2} on {w.Who(b[2])}", new byte[] { 0xC6, 0x00, 0x50 }, "",
             ps: new[] { P("animation", L2Kind.Hex, 1), Who(2, "on") });
         One(0x73, "Play an animation on a point", Moves, (b, w) => $"Animation {b[1]:X2} on {w.Point(b[2])}", new byte[] { 0x73, 0x25, 0x01 }, "",

@@ -270,6 +270,13 @@ public partial class L2EventEditorPanel : UserControl
                 var def = d;
                 item.Click += (_, _) => _editor.AddCommand(def, insertAt);
                 sub.Items.Add(item);
+                // a tremble or shake keeps going until another action: the stop gets its own item, right under the actions
+                if (def.Ops[0] == 0xA3 && category == L2EventCommands.Moves)
+                {
+                    var stop = new MenuItem { Header = "A character stops its action (tremble, shake)", ToolTip = "Ends a tremble or shake (they keep going until another action). The game does it this way: the action \"Stop the action\" (8E)." };
+                    stop.Click += (_, _) => _editor.AddCommand(def, new byte[] { 0xA3, 0x00, 0x8E }, insertAt);
+                    sub.Items.Add(stop);
+                }
             }
             menu.Items.Add(sub);
         }
