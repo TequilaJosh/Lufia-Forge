@@ -346,6 +346,7 @@ public partial class L2EventEditorPanel : UserControl
         if (sender is not FrameworkElement { DataContext: L2LineVm line } || !line.HasHeroFix || _editor == null) return;
         if (line.HeroFix is L2ScriptEditor.FixMakeScene or L2ScriptEditor.FixAddFadeIn) _editor.FixArrival(line.Index, line.HeroFix);
         else if (line.HeroFix == -2) _editor.RingLikeGame(line.Index);
+        else if (line.HeroFix == L2ScriptEditor.FixHold) _editor.HoldAfter(line.Index);
         else if (line.HeroFix == 0) _editor.LeaderVanishToStandIn();
         else _editor.HeroToCharacter(line.HeroFix);
     }

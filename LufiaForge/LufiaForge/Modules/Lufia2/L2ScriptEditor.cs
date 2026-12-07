@@ -176,7 +176,7 @@ public partial class L2LineVm : ObservableObject
     partial void OnWarningChanged(string value) => OnPropertyChanged(nameof(HasWarning));
     // -1 no button, 0 Maxim look-alike, 1-6 a hero look-alike, -2 make a ring like the game's,
     // -3 make the scene a map change arrives at, -4 add a fade-in to it (L2ScriptEditor.Arrival.cs)
-    public bool HasHeroFix => HeroFix >= 0 || HeroFix is -2 or L2ScriptEditor.FixMakeScene or L2ScriptEditor.FixAddFadeIn;
+    public bool HasHeroFix => HeroFix >= 0 || HeroFix is -2 or L2ScriptEditor.FixMakeScene or L2ScriptEditor.FixAddFadeIn or L2ScriptEditor.FixHold;
     partial void OnHeroFixChanged(int value) => OnPropertyChanged(nameof(HasHeroFix));
     partial void OnReachedChanged(bool value) => OnPropertyChanged(nameof(Dim));
     public void RefreshShowBytes() => OnPropertyChanged(nameof(ShowBytes));
@@ -1616,7 +1616,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     public bool SaveNow(bool quiet)
     {
         if (_rom == null || _main == null || _script == null || _event == null || !CanEdit) return false;
-        if (!IsDirty) { Status = "Nothing changed."; return true; }
+        // an event saved as it was still gets the holds it needs (made before Lufia Forge put them in by itself)
+        if (!IsDirty && FitHolds(dryRun: true) == 0) { Status = "Nothing changed."; return true; }
         // the steps here were read before another page wrote this event (or moved its map's events), so writing them
         // would put back what that page changed
         if (ChangedElsewhere()) { Status = "Not saved: this event was changed on another page after it was opened here. Revert reads it again; then make your changes again."; return false; }
@@ -1635,6 +1636,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         int ended = _event?.Entry != null ? FitEffects() : 0;
         int drawn = _event?.Entry != null ? FitMapDraws() : 0;
         int cameras = FitCameraSpeeds();
+        int holds = FitHolds();
         // the last step has to end the event, or the game runs on into whatever follows
         bool added = false;
         if (!_script.Steps[^1].EndsFlow) { _script.Steps.Add(new L2Step { Bytes = new byte[] { 0x00 } }); added = true; }
@@ -1672,7 +1674,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                      (rings > 0 ? " A wait for a ring that nothing takes away (the game would wait there forever) now has the game's steps before it: the ring turns, closes in and goes." : "") +
                      (drawn > 0 ? " The map was changed while the screen is off: \"Draw the map again\" was added after it (without it the game doesn't show the change)." : "") +
                      (cameras > 0 ? $" {cameras} camera step{(cameras > 1 ? "s" : "")} scrolled \"at once\": now speed {CameraSpeedForAtOnce} (at once the game doesn't draw the map where the camera lands; use \"Camera jumps to a point\" for a jump)." : "") +
-                     (shownFirst > 0 ? $" A hidden character was put, turned or walked ({shownFirst} step{(shownFirst > 1 ? "s" : "")}; the game moves another character then): \"Show\" was put before it." : "") +
+                     (holds > 0 ? $" A character that moves on its own was given an action ({holds} step{(holds > 1 ? "s" : "")}): \"Hold a character still\" was put after it (an action lets the character go, and it would walk off once the action is over)." : "") +
+                     (shownFirst > 0 ?$" A hidden character was put, turned or walked ({shownFirst} step{(shownFirst > 1 ? "s" : "")}; the game moves another character then): \"Show\" was put before it." : "") +
                      (leaderShown > 0 ? $" The event ended with Maxim hidden (the player would walk about unseen): \"Show Maxim\" was put at the end{(leaderShown > 1 ? $" ({leaderShown} ends)" : "")}." : "") +
                      (mapFixes.Count > 0 ? " " + string.Join(" ", mapFixes) : "") +
                      (flagFixes.Count > 0 ? " " + string.Join(" ", flagFixes) : "");
@@ -1831,6 +1834,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     {
         if (_script == null) return;
         var screenOff = ScreenOff();
+        var holds = HoldsNeeded().ToHashSet();
         for (int i = 0; i < Lines.Count && i < _script.Steps.Count; i++)
         {
             var vm = Lines[i];
@@ -1872,6 +1876,13 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "Nothing makes this ring move, so it stands still where it appears (one sprite is a single dot). The game's rings always turn and close in.";
                 if (vm.HeroFix < 0) { vm.HeroFix = -2; vm.HeroFixText = "Make it like the game's ring (it turns, closes in and goes)"; }
+            }
+            if (holds.Contains(i))
+            {
+                vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
+                             "This character moves on its own (it wanders or follows), and an action lets it go: once the action is over it walks off, " +
+                             "in the middle of the event (checked in the game). Saving puts \"Hold a character still\" after this step by itself.";
+                if (vm.HeroFix < 0) { vm.HeroFix = FixHold; vm.HeroFixText = "Hold it still after the action"; }
             }
             if (CopyNotDrawn(i, screenOff))
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
@@ -2459,6 +2470,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (FitRings() > 0) { Changed(true); done += "A ring the event waited for forever now turns, closes in and goes as in the game. "; }
         if (FitEffects() > 0) { Changed(true); done += "A colour, shaking or ring left going at the end is now ended before it. "; }
         if (FitMapDraws() > 0) { Changed(true); done += "The map changed while the screen is off is now drawn again after the change. "; }
+        if (FitHolds() is > 0 and var holds) { Changed(true); done += $"{holds} action{(holds > 1 ? "s" : "")} on a character that moves on its own now {(holds > 1 ? "have" : "has")} \"Hold a character still\" after {(holds > 1 ? "them" : "it")} (or it walks off once the action is over). "; }
         if (FitCameraSpeeds() is > 0 and var cameras) { Changed(true); done += $"{cameras} camera step{(cameras > 1 ? "s" : "")} that scrolled \"at once\" now scroll{(cameras > 1 ? "" : "s")} at speed {CameraSpeedForAtOnce} (at once the game leaves old map rows on the screen). "; }
         // the party: heroes now played by map characters don't join for the test anymore
         if (done.Length > 0 && SaveNow(quiet: true) && !_partyByHand) FillTestParty();

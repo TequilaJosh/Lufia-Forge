@@ -94,6 +94,88 @@ public partial class L2ScriptEditor
         return changed;
     }
 
+    // an action (A3 / 86) lets the character go: it drops the hold the event keeps on it ($80:A986). a map or story
+    // character that moves on its own (wanders, follows...) then walks off as soon as the action is over, in the middle
+    // of the event (Artemis's map 9A: Iris stepped down onto Maxim after "stop the action", checked in the game
+    // 2026-12-07). "hold still" (77) right after the action keeps it where it is: a held character still plays its
+    // action, and the end of the event lets it go as before. the game's own events wait for the action (89 holds the
+    // character when it ends), walk it a path or end right after, so they never needed it. heroes (00-0F) are left
+    // alone. returns how many were added
+    private int FitHolds(bool dryRun = false)
+    {
+        var need = HoldsNeeded();
+        if (dryRun || _script == null) return need.Count;
+        // from the bottom, so the indexes above stay right
+        foreach (int i in Enumerable.Reverse(need)) _script.Steps.Insert(i + 1, HoldStep(_script.Steps[i].Bytes[1]));
+        return need.Count;
+    }
+
+    private static L2Step HoldStep(int who) => new() { Bytes = new byte[] { 0x77, (byte)who } };
+
+    // the action steps (A3 / 86) that need "hold still" after them (FitHolds), top to bottom
+    private List<int> HoldsNeeded()
+    {
+        var need = new List<int>();
+        if (_script == null || _rom == null || _event?.Entry == null) return need;
+        var steps = _script.Steps;
+        // movement modes from the map's character starts, story characters by the starts the story sends them to
+        var startModes = new Dictionary<int, int>();
+        try { foreach (var (_, r) in L2MapInfo.Records(_rom, _map, L2MapInfo.Characters, 8)) if (r.Length >= 8) startModes[r[0]] = r[7]; }
+        catch (Exception) { }
+        List<L2Persistent.Place> story;
+        try { story = L2Persistent.All(_rom).Where(p => p.Map == _map).ToList(); }
+        catch (Exception) { story = new(); }
+        static bool Stands(int mode) => mode is >= 4 and <= 9;
+        bool MovesOnItsOwn(int who)
+        {
+            var modes = who >= 0x50
+                ? (startModes.TryGetValue(who - 0x4F, out int m) ? new List<int> { m } : new List<int>())
+                : story.Where(p => p.Id == who).Select(p => startModes.TryGetValue(p.Spot, out int sm) ? sm : -1).ToList();
+            // not known: a hold does no harm
+            return modes.Count == 0 || modes.Any(mode => mode < 0 || !Stands(mode));
+        }
+        // characters the event put on a tile or point (the game makes them stand, mode 09) or gave a mode (32)
+        var setMode = new Dictionary<int, int>();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            if (step.IsText || step.Bytes.Length < 3) continue;
+            var b = step.Bytes;
+            if (b[0] is 0x2F or 0x30 && b[1] >= 0x10) { setMode[b[1]] = 9; continue; }
+            if (b[0] == 0x32 && b[1] is >= 0x10 and not 0xFF) { setMode[b[1]] = b[2]; continue; }
+            if (b[0] is not (0xA3 or 0x86) || b[1] < 0x10) continue;
+            int who = b[1];
+            // a tremble or shake never ends by itself: the next action ("stop the action") gets the hold
+            if (b[2] is 0x8C or 0x8D or 0x8F or 0x90) continue;
+            if (setMode.TryGetValue(who, out int now) ? Stands(now) : !MovesOnItsOwn(who)) continue;
+            // fine when, before anything that takes time (a text, a wait, a walk), the event waits for this action (89
+            // holds the character when the action ends, the game's way), holds or puts it, gives it another action
+            // (checked on its own), or ends (the end lets everyone go anyway)
+            bool needed = false;
+            for (int j = i + 1; j < steps.Count; j++)
+            {
+                var s = steps[j];
+                if (s.EndsFlow) break;
+                if (!s.IsText && s.Bytes.Length > 1 && s.Bytes[1] == who && s.Op is 0x89 or 0x77 or 0xBE or 0x2F or 0x30 or 0xA3 or 0x86) break;
+                if (s.IsText || s.Op == 0x33 || (L2EventCommands.Find(s.Op)?.Waits.Length ?? 0) > 0) { needed = true; break; }
+            }
+            if (!needed) continue;
+            need.Add(i);
+        }
+        return need;
+    }
+
+    // the card's button: "hold still" after the action at index
+    public void HoldAfter(int index)
+    {
+        if (_script == null || !CanEdit || index < 0 || index >= _script.Steps.Count || _script.Steps[index] is not { IsText: false } step || step.Op is not (0xA3 or 0x86) || step.Bytes.Length < 2) return;
+        Remember();
+        _script.Steps.Insert(index + 1, HoldStep(step.Bytes[1]));
+        Changed(true);
+        SelectedLine = index + 1;
+        StageInfo = "\"Hold a character still\" added after the action: the character stays where it is until the event ends.";
+    }
+
     // the colour, shaking and rings still going when step end is reached, reading the steps
     // top to bottom (a map change starts afresh)
     private (L2Step? Colour, bool Shake, List<int> Rings) EffectsAt(int end)

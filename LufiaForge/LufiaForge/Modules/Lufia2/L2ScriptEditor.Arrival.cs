@@ -9,7 +9,7 @@ namespace LufiaForge.Modules.Lufia2;
 public partial class L2ScriptEditor
 {
     // hero fix codes for these cards (the others are in L2LineVm.HeroFix)
-    public const int FixMakeScene = -3, FixAddFadeIn = -4;
+    public const int FixMakeScene = -3, FixAddFadeIn = -4, FixHold = -5;
 
     private static bool IsGoTo(L2Step step) => !step.IsText && step.Op == 0x16 && step.Bytes.Length >= 4;
 

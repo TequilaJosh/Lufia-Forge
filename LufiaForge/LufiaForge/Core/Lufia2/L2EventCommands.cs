@@ -404,8 +404,8 @@ public static class L2EventCommands
             (b, w) => b[1] == 0xFF ? "Everyone held by the event moves on their own again" : $"{Cap(w.Who(b[1]))}: {Opt(MoveModes, b[2]).ToLowerInvariant()}",
             new byte[] { 0x32, 0x50, 0x05 }, "Releases a character the event holds; with everyone, each goes back to its own way of moving.",
             ps: new[] { P("who", L2Kind.WhoOrAll, 1), Pk("moves", 2, MoveModes) });
-        One(0x77, "Hold a character still", Chars, (b, w) => $"Hold {w.Who(b[1])} still", new byte[] { 0x77, 0x50 }, "It stops wandering until let go.", ps: Who(1));
-        One(0xBE, "Hold a character still", Chars, (b, w) => $"Hold {w.Who(b[1])} still", new byte[] { 0xBE, 0x00 }, "", ps: Who(1));
+        One(0x77, "Hold a character still", Chars, (b, w) => $"Hold {w.Who(b[1])} still", new byte[] { 0x77, 0x50 }, "It stays where it is (it stops wandering or following) until the event ends or \"Let a character move on its own\" lets it go. It still does actions it's given.", ps: Who(1));
+        One(0xBE, "Hold a character still", Chars, (b, w) => $"Hold {w.Who(b[1])} still", new byte[] { 0xBE, 0x00 }, "The same as 77 (the game's code runs the same steps for both).", ps: Who(1));
         One(0x78, "Everyone stands still", Chars, (_, _) => "All map characters stand still", new byte[] { 0x78 }, "\"Let everyone move on their own\" undoes it.", 'D');
         One(0x79, "Wait for everyone to stop walking", Chars, (_, _) => "Wait until nobody is walking a path", new byte[] { 0x79 }, "", waits: "until every walk is done");
         One(0x36, "Wait for a character to stop walking", Chars, (b, w) => $"Wait until {w.Who(b[1])} is done walking", new byte[] { 0x36, 0x00 }, "",
@@ -449,8 +449,10 @@ public static class L2EventCommands
 
         // character actions
         One(0xA3, "A character does an action", Moves, (b, w) => $"{Cap(w.Who(b[1]))}: {Opt(Actions, b[2]).ToLowerInvariant()}", new byte[] { 0xA3, 0x00, 0x64 },
-            "Follow it with \"Wait for the action\" to wait until it's done. A tremble or shake keeps going (don't wait for it, the event would never go on): " +
-            "end it with the action \"Stop the action\" (or any other action).", ps: new[] { Who(1), Pk("action", 2, Actions) });
+            "Follow it with \"Wait for the action\" to wait until it's done (that also keeps the character where it is afterwards). A tremble or shake keeps going " +
+            "(don't wait for it, the event would never go on): end it with the action \"Stop the action\" (or any other action). An action lets the character go: " +
+            "one that wanders or follows walks off once the action is over, unless the event waits for the action or holds it (saving puts \"Hold a character still\" after it by itself).",
+            ps: new[] { Who(1), Pk("action", 2, Actions) });
         One(0x86, "A character acts toward the leader's facing", Moves, (b, w) => $"{Cap(w.Who(b[1]))}: {Opt(ActionGroups, b[2]).ToLowerInvariant()} (turned the way the leader faces)",
             new byte[] { 0x86, 0x00, 0x64 }, "The action's up/down/left/right version is picked by the way the party leader faces.", ps: new[] { Who(1), Pk("action", 2, ActionGroups) });
         One(0x89, "Wait for the action", Moves, (b, w) => $"Wait until {w.Who(b[1])} finishes the action", new byte[] { 0x89, 0x00 }, "Then holds the character still.",
