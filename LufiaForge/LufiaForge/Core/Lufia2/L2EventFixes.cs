@@ -188,20 +188,21 @@ public static class L2EventFixes
                 L2EventScript script;
                 try { script = L2EventScript.Read(rom, block + e.Offset, block); } catch (Exception) { continue; }
                 foreach (var step in script.Steps)
-                    if (Is(step, 0x41, 3) && L2EventCommands.CameraForm(step.Bytes) != 4 && (step.Bytes[1] & 0x0F) == 0 && step.At > 0 && !found.Contains((map, step.At + 1)))
+                    if (Is(step, 0x41, 3) && L2EventCommands.CameraForm(step.Bytes) != 4 && L2EventCommands.SafeCameraSpeed(step.Bytes[1] & 0x0F) != (step.Bytes[1] & 0x0F) && step.At > 0 && !found.Contains((map, step.At + 1)))
                         found.Add((map, step.At + 1));
             }
         }
         return found;
     }
 
-    // gives those camera steps speed 4 (same size, written in place). returns the maps changed
+    // gives those camera steps a speed that lands (same size, written in place). returns the maps changed
     public static List<int> FixInstantCameras(RomBuffer rom)
     {
         var maps = new List<int>();
         foreach (var (map, at) in InstantCameras(rom))
         {
-            rom.WriteByte(at, (byte)(rom.ReadByte(at) | 4));
+            int b = rom.ReadByte(at);
+            rom.WriteByte(at, (byte)((b & 0xF0) | L2EventCommands.SafeCameraSpeed(b & 0x0F)));
             if (!maps.Contains(map)) maps.Add(map);
         }
         return maps;

@@ -33,7 +33,7 @@ Each card has, on the left, its step number (hover it for its place in the ROM),
 - **X** deletes a step. Steps that jumped to it go to the next step instead. An event needs at least one step.
 - Shift+click a second card to mark all the steps between, for **Copy steps**.
 
-Under a command's fields the card says what the step does in plain words, where the event waits ("The event waits here until the walk is done"), which steps jump to it ("from step 4"), and whether its code is shared with another event ("shared with talking to ..."). It also says in blue where a check or jump goes with the story flags ticked under the stage, or that playback doesn't reach the step (such cards are greyed out). Problems show in red, often with a button that fixes them. Hover a command's name to see how sure its meaning is (checked in the game, read from the game's code, or from how the game's own events use it).
+Under a command's fields the card says what the step does in plain words, where the event waits ("The event waits here until the walk is done"), which steps jump to it ("from step 4"), and whether its code is shared with another event ("shared with talking to ..."). It also says in blue where a check or jump goes with the story flags ticked under the stage, or that playback doesn't reach the step (such cards are greyed out). The picked card also shows the command's help: what it does, its catches (for example a step that acts on the last character named when the character is hidden), and what each of its values means. Problems show in red, often with a button that fixes them. Hover a command's name to see how sure its meaning is (checked in the game, read from the game's code, or from how the game's own events use it).
 
 ### Fields
 
@@ -113,7 +113,7 @@ Here is what each group holds. Each command's card explains its fields.
 
 ### Camera, screen, music, waiting
 
-- **Camera**: move it, scroll to a point or tile, go back to the leader, wait until it stops. **Camera scrolls to a tile**, **Camera jumps to a point** or tile, **Camera points at the leader**. The camera stays where the event put it until it goes back (or the event ends).
+- **Camera**: move it, scroll to a point or tile, go back to the leader, wait until it stops. **Camera scrolls to a tile**, **Camera jumps to a point** or tile, **Camera stays where the leader is now**. The camera stays where the event put it until it goes back (or the event ends). Camera speeds are 1, 2, 4 or 8 pixels a frame: other speeds step past the spot and the camera shakes there for good, so saving changes them to the nearest of those.
 - **Fade the screen out** / **in** (follow them with **Wait for the fade**), **Shake the screen** / **Stop the shaking**, **Flash a colour**, **Darken with a colour**, **End the colour**, screen on and off, **Draw the map again**, **Battle background**.
 - **End the colour** also switches a map's night look (set on the Maps page) on or off at once, so an event can turn the night look's story flag on or off and then use **End the colour** to show the change straight away.
 - **Set the map's music**, **Play a song now**, **Fade the music out**, **Stop the music**, **Play a sound**, **Sounds on or off**.

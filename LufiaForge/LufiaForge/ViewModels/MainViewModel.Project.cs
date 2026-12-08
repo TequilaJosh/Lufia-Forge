@@ -368,18 +368,19 @@ public partial class MainViewModel
             }
             catch (Exception ex) { _openNote += " The STATUS screen's resistance pages couldn't be fixed: " + ex.Message; }
         }
-        // camera steps that scroll "at once": the game leaves old map rows on the screen (Artemis' map 98)
+        // camera steps that scroll "at once" (the game leaves old map rows on the screen, Artemis' map 98) or at a speed
+        // that never lands on the spot (3, 5-7, 9-15: the camera shakes there and the event never goes on)
         if (rom.IsLufia2 && SafeCount(() => Core.Lufia2.L2EventFixes.InstantCameras(rom).Count) > 0)
         {
             try
             {
                 var maps = Core.Lufia2.L2EventFixes.FixInstantCameras(rom);
                 string which = maps.Count > 8 ? $"{maps.Count} maps" : (maps.Count > 1 ? "maps " : "map ") + string.Join(", ", maps.Select(m => m.ToString("X2")));
-                NotifyRomModified($"Lufia II: camera steps that scrolled \"at once\" now scroll at speed 4 ({which})");
+                NotifyRomModified($"Lufia II: camera steps that scrolled \"at once\" or at a speed that misses its spot now scroll at 1, 2, 4 or 8 ({which})");
                 OnPropertyChanged(nameof(RomBuffer));
-                _openNote += $" Camera steps that scrolled \"at once\" on {which} now scroll at speed 4: at once, the game leaves old rows of the map on the screen (Edit, Undo takes it back).";
+                _openNote += $" Camera steps on {which} that scrolled \"at once\" or at a speed that misses its spot now scroll at 1, 2, 4 or 8: at once, the game leaves old rows of the map on the screen, and other speeds step past the spot so the camera shakes there and the event never goes on (Edit, Undo takes it back).";
             }
-            catch (Exception ex) { _openNote += " Camera steps that scroll \"at once\" couldn't be fixed: " + ex.Message; }
+            catch (Exception ex) { _openNote += " Camera steps with a speed that doesn't work couldn't be fixed: " + ex.Message; }
         }
         if (rom.IsLufia2 && SafeCount(() => Core.Lufia2.L2PuzzleBlock.OutOfReach(rom).Count) > 0)
         {

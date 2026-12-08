@@ -137,6 +137,8 @@
                                            Visibility="{Binding HasWaits, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <TextBlock Text="{Binding Explain}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Visibility="{Binding HasExplain, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <TextBlock Text="{Binding HelpText}" Style="{StaticResource GdHint}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                           Visibility="{Binding ShowHelp, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 <Button Content="{Binding OpenSceneText}" Style="{StaticResource LufiaButtonGold}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OpenScene_Click"
                                         ToolTip="Open the scene the party arrives in (the editor shows it in place of this one)"
                                         Visibility="{Binding CanOpenScene, Converter={StaticResource BoolToVisibilityConverter}}"/>

@@ -7,8 +7,8 @@ namespace LufiaForge.Core.Lufia2;
 // a new game fills those from a table in bank $87 ($83:ADDF, the word at $87:8003 points at it from $87:8000, 64
 // records of 4 bytes: id (FF = none), sprite, map, start).
 // event command 35 id map start sends one to another map ($80:B2B1). it's hidden right away if it's on the map being
-// shown, and stands on the new map from the next time that map loads. "Hide a character" on one lasts until its map
-// loads again. the game is done with one by sending it to Arek Daos Shrine (map 02), starts 07-0E there, which all
+// shown, and stands on the new map from the next time that map loads. "Hide a character" (2E) on one sets bit 80 of
+// its hidden byte ($80:A679), so it stays hidden on later loads too until "Show a character" (2D). the game is done with one by sending it to Arek Daos Shrine (map 02), starts 07-0E there, which all
 // stand at (0, 37) outside the room. record 4F is the game's own: the map-load code reads its bytes as a parked
 // ship's place ($83:B3A2)
 public static class L2Persistent

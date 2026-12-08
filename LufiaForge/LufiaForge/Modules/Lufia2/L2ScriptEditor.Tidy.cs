@@ -73,21 +73,21 @@ public partial class L2ScriptEditor
         return added;
     }
 
-    // the speed a camera step (41) that scrolls gets when it was "at once" (0)
-    public const int CameraSpeedForAtOnce = 4;
-
     // a camera step (41) that scrolls "at once" (speed 0): the game never does that (its 263 camera steps scroll at
     // 1, 2 or 4) and the map isn't drawn where the camera lands, old rows stay on the screen (Artemis' map 98 after
-    // the battle: a door and a chest at the top). gives them speed 4 instead. returns how many
+    // the battle: a door and a chest at the top). gives them speed 4 instead. speeds 3, 5-7, 9-15 step past the spot
+    // and the camera shakes there for good (no clamp at $8E:BE78), they get the nearest of 1 2 4 8. returns how many
     private int FitCameraSpeeds()
     {
         if (_script == null) return 0;
         int changed = 0;
         foreach (var step in _script.Steps)
         {
-            if (step.IsText || step.Bytes.Length < 3 || step.Op != 0x41 || L2EventCommands.CameraForm(step.Bytes) == 4 || (step.Bytes[1] & 0x0F) != 0) continue;
+            if (step.IsText || step.Bytes.Length < 3 || step.Op != 0x41 || L2EventCommands.CameraForm(step.Bytes) == 4) continue;
+            int speed = step.Bytes[1] & 0x0F;
+            if (L2EventCommands.SafeCameraSpeed(speed) == speed) continue;
             var bytes = (byte[])step.Bytes.Clone();
-            bytes[1] = (byte)(bytes[1] | CameraSpeedForAtOnce);
+            bytes[1] = (byte)((bytes[1] & 0xF0) | L2EventCommands.SafeCameraSpeed(speed));
             step.Bytes = bytes;
             changed++;
         }

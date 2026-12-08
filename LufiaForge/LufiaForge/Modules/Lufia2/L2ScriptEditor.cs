@@ -155,6 +155,9 @@ public partial class L2LineVm : ObservableObject
     // in the range marked for Copy (Shift+click)
     [ObservableProperty] private bool _isMarked;
     [ObservableProperty] private bool _dropAbove, _dropBelow;
+    // what the command does and what its fields mean, shown under the card while it's the picked step
+    [ObservableProperty] private string _helpText = "";
+    [ObservableProperty] private bool _isOpen;
     public ObservableCollection<L2FieldVm> Fields { get; } = new();
 
     public bool HasWaits => WaitsText.Length > 0;
@@ -162,6 +165,7 @@ public partial class L2LineVm : ObservableObject
     public bool HasNote => Note.Length > 0;
     public bool HasFlow => Flow.Length > 0;
     public bool HasWarning => Warning.Length > 0;
+    public bool ShowHelp => IsOpen && HelpText.Length > 0;
     public bool HasFields => Fields.Count > 0;
     public bool ShowBytes => Owner.ShowBytes;
     public double Dim => Reached ? 1 : 0.5;
@@ -174,6 +178,8 @@ public partial class L2LineVm : ObservableObject
     partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(HasNote));
     partial void OnFlowChanged(string value) => OnPropertyChanged(nameof(HasFlow));
     partial void OnWarningChanged(string value) => OnPropertyChanged(nameof(HasWarning));
+    partial void OnHelpTextChanged(string value) => OnPropertyChanged(nameof(ShowHelp));
+    partial void OnIsOpenChanged(bool value) => OnPropertyChanged(nameof(ShowHelp));
     // -1 no button, 0 Maxim look-alike, 1-6 a hero look-alike, -2 make a ring like the game's,
     // -3 make the scene a map change arrives at, -4 add a fade-in to it (L2ScriptEditor.Arrival.cs)
     public bool HasHeroFix => HeroFix >= 0 || HeroFix is -2 or L2ScriptEditor.FixMakeScene or L2ScriptEditor.FixAddFadeIn or L2ScriptEditor.FixHold;
@@ -1018,6 +1024,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             vm.Description = step.IsText ? SpokenBy(step) + (step.Op == 0x10 ? " Write the question, then one line per answer at the end." : "") : Sentence(step);
             vm.WaitsText = !step.IsText && def?.Waits.Length > 0 ? "The event waits here " + def.Waits + "." : "";
             vm.Explain = ArrivalExplain(step);
+            vm.HelpText = step.IsText || def == null ? "" : HelpFor(def, step.Bytes);
             vm.SureText = def?.SureText ?? "";
             vm.BytesText = Convert.ToHexString(step.Bytes) + (step.IsText ? " + text" : "");
             if (step.IsText)
@@ -1225,7 +1232,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                     vm.Index = i; vm.RefreshNumber();
                     Lines.Add(vm);
                 }
-                foreach (var line in Lines) FillLine(line, fields: true);
+                foreach (var line in Lines) { FillLine(line, fields: true); line.IsOpen = line.Index == SelectedLine; }
             }
             else foreach (var line in Lines) FillLine(line, fields: line == fieldsOf);
             FillStartFlags();
@@ -1509,8 +1516,19 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         Saved?.Invoke("puzzle command");
     }
 
+    // the command's help, then each field with a hint on its own line
+    private static string HelpFor(L2CommandDef def, byte[] bytes)
+    {
+        IEnumerable<L2ParamDef> fields;
+        try { fields = def.FieldsFor(bytes); } catch (Exception) { fields = Array.Empty<L2ParamDef>(); }
+        var lines = fields.Where(f => f.Hint.Length > 0 && f.Label.Length > 0).Select(f => $"{char.ToUpperInvariant(f.Label[0])}{f.Label[1..]}: {f.Hint}").ToList();
+        if (def.Help.Length > 0) lines.Insert(0, def.Help);
+        return string.Join("\n", lines);
+    }
+
     partial void OnSelectedLineChanged(int value)
     {
+        for (int i = 0; i < Lines.Count; i++) Lines[i].IsOpen = i == value;
         PuzzleMarks.Clear();
         if (IsPuzzle && value >= 0 && value < Lines.Count && Lines[value].PuzzleOp is { } op && _rom != null)
         {
@@ -1673,7 +1691,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                      (ended > 0 ? " A colour, shaking or ring was still going at the end of the event: steps that end it were added before the end (the game's events always end them)." : "") +
                      (rings > 0 ? " A wait for a ring that nothing takes away (the game would wait there forever) now has the game's steps before it: the ring turns, closes in and goes." : "") +
                      (drawn > 0 ? " The map was changed while the screen is off: \"Draw the map again\" was added after it (without it the game doesn't show the change)." : "") +
-                     (cameras > 0 ? $" {cameras} camera step{(cameras > 1 ? "s" : "")} scrolled \"at once\": now speed {CameraSpeedForAtOnce} (at once the game doesn't draw the map where the camera lands; use \"Camera jumps to a point\" for a jump)." : "") +
+                     (cameras > 0 ? $" {cameras} camera step{(cameras > 1 ? "s" : "")} scrolled \"at once\" or at a speed that misses its spot: now 1, 2, 4 or 8 (at once the game doesn't draw the map where the camera lands, and other speeds step past the spot so the camera shakes there for good; use \"Camera jumps to a point\" for a jump)." : "") +
                      (holds > 0 ? $" A character that moves on its own was given an action ({holds} step{(holds > 1 ? "s" : "")}): \"Hold a character still\" was put after it (an action lets the character go, and it would walk off once the action is over)." : "") +
                      (shownFirst > 0 ?$" A hidden character was put, turned or walked ({shownFirst} step{(shownFirst > 1 ? "s" : "")}; the game moves another character then): \"Show\" was put before it." : "") +
                      (leaderShown > 0 ? $" The event ended with Maxim hidden (the player would walk about unseen): \"Show Maxim\" was put at the end{(leaderShown > 1 ? $" ({leaderShown} ends)" : "")}." : "") +
@@ -2471,7 +2489,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         if (FitEffects() > 0) { Changed(true); done += "A colour, shaking or ring left going at the end is now ended before it. "; }
         if (FitMapDraws() > 0) { Changed(true); done += "The map changed while the screen is off is now drawn again after the change. "; }
         if (FitHolds() is > 0 and var holds) { Changed(true); done += $"{holds} action{(holds > 1 ? "s" : "")} on a character that moves on its own now {(holds > 1 ? "have" : "has")} \"Hold a character still\" after {(holds > 1 ? "them" : "it")} (or it walks off once the action is over). "; }
-        if (FitCameraSpeeds() is > 0 and var cameras) { Changed(true); done += $"{cameras} camera step{(cameras > 1 ? "s" : "")} that scrolled \"at once\" now scroll{(cameras > 1 ? "" : "s")} at speed {CameraSpeedForAtOnce} (at once the game leaves old map rows on the screen). "; }
+        if (FitCameraSpeeds() is > 0 and var cameras) { Changed(true); done += $"{cameras} camera step{(cameras > 1 ? "s" : "")} that scrolled \"at once\" or at a speed that misses its spot now scroll{(cameras > 1 ? "" : "s")} at 1, 2, 4 or 8 (the camera would leave old map rows, or shake on its spot for good). "; }
         // the party: heroes now played by map characters don't join for the test anymore
         if (done.Length > 0 && SaveNow(quiet: true) && !_partyByHand) FillTestParty();
         return done;
