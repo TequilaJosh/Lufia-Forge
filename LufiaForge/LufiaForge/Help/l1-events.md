@@ -115,7 +115,7 @@ Some useful commands:
 ### Moving and deleting lines
 
 - Drag a line by its grip, or use the up and down buttons. Jumps keep pointing at the same lines.
-- **x** deletes a line. Jumps to it move to the line after.
+- **x** deletes a line, after asking (it sits right next to **+**). Jumps to it move to the line after.
 
 ### Flow
 

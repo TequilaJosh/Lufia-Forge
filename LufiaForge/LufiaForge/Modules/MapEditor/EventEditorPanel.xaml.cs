@@ -951,6 +951,11 @@ public partial class EventEditorPanel : UserControl, LufiaForge.ViewModels.IPend
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: EventLineVm line }) return;
+        // the x sits right next to the +, so ask first
+        string name = line.IsText ? line.Description : line.CommandName;
+        name = name.Replace("\r", " ").Replace("\n", " ").Trim();
+        if (name.Length > 60) name = name[..57] + "...";
+        if (!Lufia2.L2EventEditorPanel.ConfirmDelete(Window.GetWindow(this), line.Index + 1, name)) return;
         var error = Script.Remove(line.Op);
         if (error != null) { line.ErrorText = error; return; }
         _lines.Remove(line);

@@ -298,7 +298,29 @@ public partial class L2EventEditorPanel : UserControl
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: L2LineVm line }) _editor?.Delete(line.Index);
+        if (sender is not Button { DataContext: L2LineVm line } || _editor == null) return;
+        // the x sits right next to the +, so ask first
+        if (!ConfirmDelete(Window.GetWindow(this), line.Index + 1, StepName(line))) return;
+        _editor.Delete(line.Index);
+    }
+
+    // a short name for the step in the delete question: the start of its text, or its command
+    private static string StepName(L2LineVm line)
+    {
+        string name = line.IsText ? line.Text.Replace("\r", " ").Replace("\n", " ").Trim() : line.CommandName;
+        if (name.Length == 0) name = line.Description;
+        return name.Length > 60 ? name[..57] + "..." : name;
+    }
+
+    // shared with the Lufia 1 editor: No is the default button, so Enter doesn't delete
+    public static bool ConfirmDelete(Window? owner, int number, string name)
+    {
+        string what = name.Length > 0 ? $"step {number} ({name})" : $"step {number}";
+        string text = $"Delete {what}?";
+        var answer = owner != null
+            ? System.Windows.MessageBox.Show(owner, text, "Delete step", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
+            : System.Windows.MessageBox.Show(text, "Delete step", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        return answer == MessageBoxResult.Yes;
     }
 
     private void CastLink_Click(object sender, RoutedEventArgs e)

@@ -30,7 +30,7 @@ Each card has, on the left, its step number (hover it for its place in the ROM),
 
 - Click a card to pick it. The stage shows the map as it is right after that step, and new steps from the stage go below it.
 - Drag the grip to move a step, or use the arrows.
-- **X** deletes a step. Steps that jumped to it go to the next step instead. An event needs at least one step.
+- **X** deletes a step, after asking (it sits right next to **+**). Steps that jumped to it go to the next step instead. An event needs at least one step.
 - Shift+click a second card to mark all the steps between, for **Copy steps**.
 
 Under a command's fields the card says what the step does in plain words, where the event waits ("The event waits here until the walk is done"), which steps jump to it ("from step 4"), and whether its code is shared with another event ("shared with talking to ..."). It also says in blue where a check or jump goes with the story flags ticked under the stage, or that playback doesn't reach the step (such cards are greyed out). The picked card also shows the command's help: what it does, its catches (for example a step that acts on the last character named when the character is hidden), and what each of its values means. Problems show in red, often with a button that fixes them. Hover a command's name to see how sure its meaning is (checked in the game, read from the game's code, or from how the game's own events use it).
