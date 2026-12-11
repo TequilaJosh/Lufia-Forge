@@ -60,6 +60,8 @@ The map on the right shows the map's characters in yellow (with their start numb
 
 Press **Make the event**. The event opens in the editor, ready for more steps. **Edit > Undo** takes it back.
 
+**Maps with a sky.** The outsides of the towers (maps 1E, 37, 4B, 57, 6C, 93 and B7) draw a sky far behind on the layer the game uses for text boxes, and maps DA-E3 draw cloud shadows there. The game itself never shows text on these maps: a box comes out cut up, and the sky turns black once it closes. When an event with text is made or saved on such a map, a patch goes into the ROM that keeps the box and the sky apart. The sky stands still while a box is open and moves again when it closes. On the tower outsides the boxes look like anywhere else. On maps DA-E3 the text sits in place, but the box is see-through and its corners look odd (the game blends that layer with the forest). Until the patch is in, the text steps there carry a warning; saving the event puts it in, even with nothing changed.
+
 ### Removing and putting back events
 
 **Remove** takes the picked event off the map. A message asks first and says what else changes:

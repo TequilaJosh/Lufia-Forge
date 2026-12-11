@@ -228,7 +228,7 @@ public partial class L2NewEventWindow : Window
                 }
                 var script = L2EventBlocks.NewScript(block, new byte[] { 0x08 }, text, flag);
                 L2EventBlocks.Add(_rom, _map, L2EventBlocks.TalkList, actor, script);
-                _page.EventCreated(new L2EventBlocks.Entry(L2EventBlocks.TalkList, actor, 0), what + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : ""));
+                _page.EventCreated(new L2EventBlocks.Entry(L2EventBlocks.TalkList, actor, 0), what + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : "") + SkyPatch());
             }
             else if (AreaRadio.IsChecked == true)
             {
@@ -236,7 +236,7 @@ public partial class L2NewEventWindow : Window
                 var script = L2EventBlocks.NewScript(block, new byte[] { 0x61 }, text, flag);
                 int id = L2EventBlocks.AddTrigger(_rom, _map, x1, y1, x2, y2, script);
                 _page.EventCreated(new L2EventBlocks.Entry(L2EventBlocks.TriggerList, id, 0),
-                    $"new event on {_page.CurrentMapName}: stepping onto ({x1},{y1})-({x2},{y2})" + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : ""));
+                    $"new event on {_page.CurrentMapName}: stepping onto ({x1},{y1})-({x2},{y2})" + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : "") + SkyPatch());
             }
             else if (WorldRadio.IsChecked == true)
             {
@@ -251,6 +251,7 @@ public partial class L2NewEventWindow : Window
             {
                 if (AfterCombo.SelectedItem is not L2EventItem ev) { ChoiceText.Text = "Pick the event to go on from."; return; }
                 var steps = L2EventBlocks.NewScript(block, new byte[] { 0x61 }, text, -1).Steps;
+                SkyPatch();
                 _page.ContinueEvent(ev, steps);
             }
             try { DialogResult = true; } catch (InvalidOperationException) { Close(); }
@@ -261,6 +262,14 @@ public partial class L2NewEventWindow : Window
             ChoiceText.Text = "Not made: " + ex.Message;
         }
     }
+
+    // a map with a sky (tower outsides) needs the patch for its text boxes: put in with the event, said in the change log
+    private string SkyPatch() => L2SkyText.EnsureFor(_rom, _map, true) switch
+    {
+        null => "",
+        _ when L2SkyText.IsIn(_rom) => " (with the patch for text boxes on maps with a sky)",
+        var whyNot => $" ({whyNot})",
+    };
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 }

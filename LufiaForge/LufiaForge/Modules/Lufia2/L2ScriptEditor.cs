@@ -1641,7 +1641,18 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     {
         if (_rom == null || _main == null || _script == null || _event == null || !CanEdit) return false;
         // an event saved as it was still gets the holds it needs (made before Lufia Forge put them in by itself)
-        if (!IsDirty && FitHolds(dryRun: true) == 0) { Status = "Nothing changed."; return true; }
+        if (!IsDirty && FitHolds(dryRun: true) == 0)
+        {
+            // an event with text made before lufia forge had the sky patch: saving it as it is puts the patch in
+            if (!_event.IsInit && L2SkyText.EnsureFor(_rom, _map, _script.Steps.Any(s => s.IsText)) is { } sky)
+            {
+                if (L2SkyText.IsIn(_rom)) _main.NotifyRomModified($"Lufia II: patch for text boxes on maps with a sky ({MapName})");
+                ReadScript(SelectedLine);
+                Status = sky;
+            }
+            else Status = "Nothing changed.";
+            return true;
+        }
         // the steps here were read before another page wrote this event (or moved its map's events), so writing them
         // would put back what that page changed
         if (ChangedElsewhere()) { Status = "Not saved: this event was changed on another page after it was opened here. Revert reads it again; then make your changes again."; return false; }
@@ -1677,6 +1688,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             mapFixes.AddRange(FixMapAfterSave(plan, head, id, isInit));
             // the world map's own event needs the patch that runs it
             if (head == L2EventBlocks.GameList && id == L2WorldText.EventId && L2WorldText.EnsureFor(_rom) is { } worldText) mapFixes.Add(worldText);
+            // text on a map with a sky (tower outsides) needs the patch that keeps the box apart from the sky
+            if (!isInit && L2SkyText.EnsureFor(_rom, _map, _script.Steps.Any(s => s.IsText)) is { } skyText) mapFixes.Add(skyText);
             // a character the start-up script adds only once a flag is on, used by an event that turns the flag on:
             // added always and hidden, and shown in the event (part of the same Undo step)
             var flagFixes = new List<string>();
@@ -1890,6 +1903,9 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "This only works in the \"Before the map loads\" event: anywhere else the event stops here (checked in the game). Use Go to another map or Leave through an exit instead.";
             GameRunWarning(vm, step);
+            if (step.IsText && _rom != null && !(_event?.IsInit ?? true) && L2SkyText.HasSky(_rom, _map) && !L2SkyText.IsIn(_rom))
+                vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
+                             "This map has a sky on the text layer (a tower outside, or the clouds of maps DA-E3): without a patch the box is cut up and the sky turns black (checked in the game). Save puts the patch in.";
             if (!step.IsText && _rom != null && CounterHoldsFlags(step.Bytes) is { } held)
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              $"Counter {held:X2} holds the extra story flags {L2ExtraFlags.First + (held - 0x10) * 8:X3}-{L2ExtraFlags.First + (held - 0x10) * 8 + 7:X3} in this ROM: " +

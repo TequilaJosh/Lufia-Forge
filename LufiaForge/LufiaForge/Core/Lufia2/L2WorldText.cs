@@ -118,7 +118,7 @@ public static class L2WorldText
     }
 
     // the two blocks the font loader sends: ($9F:8500, 0x1000 bytes to vram $1000) and ($A5:E2FC, 0x300 to $1680)
-    private static ((int Source, int Length, int Vram) First, (int Source, int Length, int Vram) Second)? FontSources(RomBuffer rom)
+    internal static ((int Source, int Length, int Vram) First, (int Source, int Length, int Vram) Second)? FontSources(RomBuffer rom)
     {
         var parts = new List<(int, int, int)>();
         int at = FontLoader, end = FontLoader + 0x60;
