@@ -18,7 +18,8 @@ namespace LufiaForge.Modules.Lufia2;
 
 // makes a new Lufia II event on the picked map. it starts by talking to one of its characters (or to a new one, added
 // to the map where you click), by stepping onto an area dragged on the map, or it's more steps at the end of another
-// event. the event starts with one line of text and, if it plays once, a free story flag (checked first, then turned on)
+// event. on the world map (where talking and areas never run) it's the event that plays when the party arrives
+// (L2WorldText). the event starts with one line of text and, if it plays once, a free story flag (checked first, then turned on)
 public partial class L2NewEventWindow : Window
 {
     private readonly L2EventsPage _page;
@@ -29,6 +30,7 @@ public partial class L2NewEventWindow : Window
     private (int X, int Y)? _spot;
     private readonly int _flag;
     private readonly HashSet<int> _talked;
+    private readonly bool _world;
 
     public L2NewEventWindow(L2EventsPage page)
     {
@@ -52,7 +54,19 @@ public partial class L2NewEventWindow : Window
         foreach (var (mode, name) in L2EventCommands.MoveModes.Where(m => m.Item1 is 0x05 or 0x06 or 0x07 or 0x08 or 0x00))
             ModeCombo.Items.Add(new L2Option(mode, mode == 0 ? "Wanders around (2 tiles each way)" : name));
         ModeCombo.SelectedIndex = 1;
-        if (block < 0) { TalkRadio.IsEnabled = NewCharRadio.IsEnabled = AreaRadio.IsEnabled = AfterRadio.IsEnabled = false; ChoiceText.Text = "This map has no event block."; }
+        // the world map runs none of the talk and area events: its own event plays when the party arrives
+        _world = L2WorldText.IsWorldMap(_map);
+        if (_world)
+        {
+            TalkRadio.IsEnabled = NewCharRadio.IsEnabled = AreaRadio.IsEnabled = false;
+            TalkRadio.ToolTip = NewCharRadio.ToolTip = AreaRadio.ToolTip = "The world map never runs these: it has no characters to talk to and no areas.";
+            WorldRadio.Visibility = Visibility.Visible;
+            bool has = block >= 0 && L2WorldText.Event(_rom, _map) != null;
+            WorldRadio.IsEnabled = !has;
+            if (has) WorldRadio.Content += " (it has one: pick it in the list)";
+            (has ? AfterRadio : WorldRadio).IsChecked = true;
+        }
+        if (block < 0) { TalkRadio.IsEnabled = NewCharRadio.IsEnabled = AreaRadio.IsEnabled = AfterRadio.IsEnabled = WorldRadio.IsEnabled = false; ChoiceText.Text = "This map has no event block."; }
         DrawMap();
         Sprite_Changed(this, null!);
         Start_Changed(this, new RoutedEventArgs());
@@ -105,7 +119,8 @@ public partial class L2NewEventWindow : Window
         NewCharPanel.IsEnabled = NewCharRadio.IsChecked == true;
         AfterCombo.IsEnabled = AfterRadio.IsChecked == true;
         SpeakerText.Text = TalkRadio.IsChecked == true || NewCharRadio.IsChecked == true ? "Said by the character talked to."
-            : AreaRadio.IsChecked == true ? $"Said by {L2EventCommands.HeroNames[0]}." : $"Said by {L2EventCommands.HeroNames[0]}, after the other event's steps.";
+            : AreaRadio.IsChecked == true ? $"Said by {L2EventCommands.HeroNames[0]}."
+            : WorldRadio.IsChecked == true ? $"Said by {L2EventCommands.HeroNames[0]}, in a box at the bottom of the screen." : $"Said by {L2EventCommands.HeroNames[0]}, after the other event's steps.";
         OnceCheck.Visibility = AfterRadio.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         MapHint.Text = AreaRadio.IsChecked == true ? "Drag a rectangle over the tiles that start the event (the leader steps onto one of them)."
             : NewCharRadio.IsChecked == true ? "Click the tile where the new character stands." : "Yellow: the map's characters (start numbers). Pink: the areas that already start events.";
@@ -140,6 +155,9 @@ public partial class L2NewEventWindow : Window
             ChoiceText.Text = _spot is var (x, y) ? $"A new character stands on ({x}, {y}); talking to it starts the event." : "Click the tile where the new character stands.";
         else if (AreaRadio.IsChecked == true)
             ChoiceText.Text = _area is var (x1, y1, x2, y2) ? $"Stepping onto ({x1},{y1})-({x2},{y2}) starts it, each time unless it plays once." : "Drag a rectangle on the map.";
+        else if (WorldRadio.IsChecked == true)
+            ChoiceText.Text = L2WorldText.CantInstall(_rom) is { } whyNot ? "Not possible on this ROM: " + whyNot
+                : "Plays when the party arrives on the world map, once it shows (not after the menu). Its text shows in a box at the bottom of the screen. A patch that runs it goes into the ROM.";
         else ChoiceText.Text = AfterCombo.SelectedItem is L2EventItem ev ? $"\"{ev.Title}\" goes on with the new steps where it ended." : "";
     }
 
@@ -219,6 +237,15 @@ public partial class L2NewEventWindow : Window
                 int id = L2EventBlocks.AddTrigger(_rom, _map, x1, y1, x2, y2, script);
                 _page.EventCreated(new L2EventBlocks.Entry(L2EventBlocks.TriggerList, id, 0),
                     $"new event on {_page.CurrentMapName}: stepping onto ({x1},{y1})-({x2},{y2})" + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : ""));
+            }
+            else if (WorldRadio.IsChecked == true)
+            {
+                if (L2WorldText.CantInstall(_rom) is { } whyNot) { ChoiceText.Text = "Not made: " + whyNot; return; }
+                var script = L2EventBlocks.NewScript(block, new byte[] { 0x61 }, text, flag);
+                L2EventBlocks.Add(_rom, _map, L2EventBlocks.GameList, L2WorldText.EventId, script);
+                L2WorldText.Install(_rom);
+                _page.EventCreated(new L2EventBlocks.Entry(L2EventBlocks.GameList, L2WorldText.EventId, 0),
+                    $"new event on {_page.CurrentMapName}: when the party arrives (with the world map text patch)" + (flag >= 0 ? $" (plays once: story flag {flag:X2})" : ""));
             }
             else
             {

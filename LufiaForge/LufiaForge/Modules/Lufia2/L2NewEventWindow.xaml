@@ -56,6 +56,8 @@
                     <RadioButton x:Name="AfterRadio" GroupName="Start" Style="{StaticResource LufiaToolRadio}" HorizontalAlignment="Left" Margin="0,0,0,2"
                                  Content="⛓  Right after another event (it goes on with new steps)" Checked="Start_Changed"/>
                     <ComboBox x:Name="AfterCombo" Style="{StaticResource GdCombo}" HorizontalAlignment="Stretch" Margin="24,0,0,6" SelectionChanged="Choice_Changed"/>
+                    <RadioButton x:Name="WorldRadio" GroupName="Start" Style="{StaticResource LufiaToolRadio}" HorizontalAlignment="Left" Margin="0,0,0,2" Visibility="Collapsed"
+                                 Content="🌍  When the party arrives on the world map" Checked="Start_Changed"/>
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource LufiaCard}">

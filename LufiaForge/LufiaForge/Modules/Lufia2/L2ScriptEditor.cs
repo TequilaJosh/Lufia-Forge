@@ -693,6 +693,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
                         0 => "When the map is shown",
                         1 => "On entering the map or one of its rooms",
                         2 => "Before the map loads",
+                        L2WorldText.EventId when L2WorldText.IsWorldMap(map) => L2WorldText.Title,
                         _ => $"Game event {entry.Id:X2}",
                     },
                     _ => $"Unused list {entry.Head:X} event {entry.Id:X2}",
@@ -953,11 +954,16 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         int once = L2Cutscene.OnceFlag(script);
         parts.Add(eventItem.IsInit ? "Start-up script" : eventItem.Entry!.Head switch
         {
+            L2EventBlocks.TalkList or L2EventBlocks.TriggerList when L2WorldText.IsWorldMap(_map) => "Never runs: the world map has no characters to talk to or areas to step on",
             L2EventBlocks.TalkList => "Talk",
             L2EventBlocks.TriggerList => "Stepping onto the area",
             L2EventBlocks.SceneList => L2Cutscene.Starter(_rom, _map, eventItem.Entry.Id) is { } starter
                 ? $"Plays when the party enters the map{(starter.Flag >= 0 ? $" while story flag {starter.Flag:X2} is {(starter.MustBeOn ? "on" : "off")}" : "")}, once (flag {starter.Played:X2}); the party stands on point {starter.Point}"
                 : "Scene: plays when a \"Go to another map\" step sends the party here, or when a new game starts with it",
+            L2EventBlocks.GameList when L2WorldText.IsWorldMap(_map) && eventItem.Entry.Id == L2WorldText.EventId =>
+                "Plays when the party arrives on the world map, its text in a box at the bottom of the screen",
+            L2EventBlocks.GameList when L2WorldText.IsWorldMap(_map) && eventItem.Entry.Id == 1 => "Never runs: the world map has no rooms to enter",
+            L2EventBlocks.GameList when eventItem.Entry.Id is 0 or 1 or 2 => "Run by the game itself, in one go as the map loads (no text boxes)",
             L2EventBlocks.GameList => "Run by the game itself",
             _ => "Event",
         });
@@ -1669,6 +1675,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             // what changes the map: a character made in an event goes to the start-up script, Maxim flickering away gets
             // a look-alike (part of the same Undo step)
             mapFixes.AddRange(FixMapAfterSave(plan, head, id, isInit));
+            // the world map's own event needs the patch that runs it
+            if (head == L2EventBlocks.GameList && id == L2WorldText.EventId && L2WorldText.EnsureFor(_rom) is { } worldText) mapFixes.Add(worldText);
             // a character the start-up script adds only once a flag is on, used by an event that turns the flag on:
             // added always and hidden, and shown in the event (part of the same Undo step)
             var flagFixes = new List<string>();
@@ -1881,6 +1889,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
             if (!step.IsText && step.Op == 0x83 && !(_event?.Entry is { Head: L2EventBlocks.GameList, Id: 2 }))
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              "This only works in the \"Before the map loads\" event: anywhere else the event stops here (checked in the game). Use Go to another map or Leave through an exit instead.";
+            GameRunWarning(vm, step);
             if (!step.IsText && _rom != null && CounterHoldsFlags(step.Bytes) is { } held)
                 vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") +
                              $"Counter {held:X2} holds the extra story flags {L2ExtraFlags.First + (held - 0x10) * 8:X3}-{L2ExtraFlags.First + (held - 0x10) * 8 + 7:X3} in this ROM: " +
@@ -1991,6 +2000,26 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         }
         FlowNote = _run.Count == 0 ? "" :
             $"Playback runs {Lines.Count(l => l.Reached)} of the {Lines.Count} steps" + (_run.Count >= 3000 ? " (it goes round a loop: it stops after 3000 commands)." : ".");
+    }
+
+    // the events the game runs itself: the map's +2 00-02 run in one go as the map loads, so a text box stops the game
+    // there (checked in the game on the world map, 2026-12-10). the world map then plays its own song, and its own
+    // event (+2 04, L2WorldText) runs without the field: no characters, camera or map changes
+    private void GameRunWarning(L2LineVm vm, L2Step step)
+    {
+        if (_event?.Entry is not { Head: L2EventBlocks.GameList } entry) return;
+        bool world = L2WorldText.IsWorldMap(_map);
+        string Add(string warning) => vm.Warning = (vm.Warning.Length > 0 ? vm.Warning + " " : "") + warning;
+        if (entry.Id is 0 or 1 or 2 && step.IsText)
+            Add("The game runs this event in one go while the map loads: a text box stops the game here " +
+                (world ? "(checked in the game). " : "(none of the game's own events of this kind shows text). ") +
+                (world ? "For text when the party arrives, make a new event on the world map: \"When the party arrives on the world map\"."
+                       : "For text when the party arrives, make a cutscene that plays \"When the party enters the map\" (Cutscenes page)."));
+        if (world && entry.Id == 0 && !step.IsText && step.Op is 0x6F or 0x4B)
+            Add("The world map plays its own song right after this event, so this one is cut off at once. Play it in \"When the party arrives on the world map\" instead.");
+        if (world && entry.Id == L2WorldText.EventId && !step.IsText && L2EventCommands.Find(step.Op) is { } def &&
+            (def.Category is L2EventCommands.Chars or L2EventCommands.Moves or L2EventCommands.Cam || step.Op is 0x16 or 0x83))
+            Add("The world map's event runs without the field around it: there are no characters, camera or map changes for events there, so this step won't work like on a field map.");
     }
 
     private void BuildTimeline()
