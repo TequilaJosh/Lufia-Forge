@@ -216,7 +216,10 @@ public partial class L2ScriptEditor
         IsDrawingPath = false;
         PathMarks.Clear();
         string who = L2EventCommands.Cap(Name(_pathWho));
-        if (_pathStep != null && _script.Steps.Contains(_pathStep))
+        // (a step being changed that's no longer in the event gets no new step instead: that made it twice)
+        if (_pathStep != null && !_script.Steps.Contains(_pathStep))
+            StageInfo = $"Path {id} saved to the map, but the step that walked it isn't in the event any more: pick the path in a \"walks a path\" step.";
+        else if (_pathStep != null)
         {
             if (_pathStep.Bytes[1] != id)
             {

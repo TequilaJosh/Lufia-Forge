@@ -396,7 +396,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     public void Load(RomBuffer rom, MainViewModel main, int map, L2EventItem item, string title)
     {
         Stop();
-        IsDrawingPath = false; PathMarks.Clear();
+        StopTools();
         if (NamesStale(rom)) ReadRomNames(rom);
         _rom = rom; _main = main;
         _map = map;
@@ -622,7 +622,7 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
     public void Unload()
     {
         Stop();
-        IsDrawingPath = false; PathMarks.Clear();
+        StopTools();
         _script = null; _event = null; _saved = null;
         Lines.Clear(); _undo.Clear(); _redo.Clear(); UpdateUndo();
         Cast.Clear(); CastHeader = "";
@@ -874,12 +874,58 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         return _speakers?.Label(id, sprite: false) ?? L2EventCommands.DefaultWho(id);
     }
 
+    // after ReadScript: the open tools point at the steps as read now (the same bytes, nearest the old place; the save
+    // can put steps in before). one whose step is gone stops
+    private void KeepToolsOn(List<L2Step>? before, int placeFieldAt)
+    {
+        if (_script == null) return;
+        if (IsDrawingPath && _pathStep != null && !_script.Steps.Contains(_pathStep))
+        {
+            _pathStep = SameStep(_pathStep, before, _script.Steps);
+            if (_pathStep == null) { IsDrawingPath = false; PathMarks.Clear(); StageInfo = "The step whose path was being drawn isn't in the event any more, so the drawing stopped."; }
+        }
+        if (IsChangingMap && _changeEditStep != null && !_script.Steps.Contains(_changeEditStep))
+        {
+            _changeEditStep = SameStep(_changeEditStep, before, _script.Steps);
+            if (_changeEditStep == null) { IsChangingMap = false; _changeStep = 0; PuzzleMarks.Clear(); StageInfo = "The map change step being edited isn't in the event any more, so the change stopped."; }
+        }
+        if (IsPickingPlace && _placeField != null && !_script.Steps.Contains(_placeField.Step))
+        {
+            var step = SameStep(_placeField.Step, before, _script.Steps);
+            var line = step == null ? null : Lines.FirstOrDefault(l => l.Step == step);
+            _placeField = line != null && placeFieldAt >= 0 && placeFieldAt < line.Fields.Count ? line.Fields[placeFieldAt] : null;
+            if (_placeField == null) { IsPickingPlace = false; PlaceInfo = ""; StageInfo = "The step whose place was being picked isn't in the event any more, so the picking stopped."; }
+        }
+    }
+
+    private static L2Step? SameStep(L2Step old, List<L2Step>? before, List<L2Step> steps)
+    {
+        int at = before?.IndexOf(old) ?? -1;
+        if (at < 0) return null;
+        return steps.Select((step, index) => (step, index))
+            .Where(x => x.step.IsText == old.IsText && x.step.Bytes.AsSpan().SequenceEqual(old.Bytes) && (!old.IsText || x.step.Text == old.Text))
+            .OrderBy(x => Math.Abs(x.index - at)).Select(x => x.step).FirstOrDefault();
+    }
+
+    // another event opens (or none): a tool open on the old one stops, else finishing it put its step in this one
+    private void StopTools()
+    {
+        IsDrawingPath = false; PathMarks.Clear(); _pathStep = null;
+        IsChangingMap = false; _changeStep = 0; _changeEditStep = null; PuzzleMarks.Clear();
+        IsPickingPlace = false; _placeField = null;
+    }
+
     private string LongName(int id) => _who.TryGetValue(id, out var who) ? who.Name : L2EventCommands.DefaultWho(id);
 
     private void ReadScript(int keepLine)
     {
         Stop();
         ClearMark();   // a range marked in another event (or before a re-read) doesn't belong to this one
+        // a tool open on a step (drawing its path, changing the map, picking a place) and the event read again under it
+        // (saved by the autosave, another tab or Apply): it goes on with the same step as read now. it kept the old
+        // copy before, so Done added the step a second time
+        var toolSteps = _script?.Steps.ToList();
+        int placeFieldAt = _placeField == null ? -1 : Lines.FirstOrDefault(l => l.Step == _placeField.Step)?.Fields.IndexOf(_placeField) ?? -1;
         Lines.Clear();
         _script = null; _owners = null; IsDirty = false; Status = ""; _textLine = null;
         _picked = -1;
@@ -929,7 +975,8 @@ public partial class L2ScriptEditor : ObservableObject, IPendingEdits
         foreach (var step in trailing) step.Text = L2EventText.TrimEndBreaks(step.Text);
         for (int i = 0; i < _script.Steps.Count; i++) Lines.Add(new L2LineVm(this, _script.Steps[i], i));
         foreach (var line in Lines) FillLine(line, fields: true);
-        TestNeeds = eventItem.Entry != null ? L2Cutscene.DescribeNeeds(rom, _map, eventItem.Entry.Head, eventItem.Entry.Id) : "";
+        KeepToolsOn(toolSteps, placeFieldAt);
+        TestNeeds =eventItem.Entry != null ? L2Cutscene.DescribeNeeds(rom, _map, eventItem.Entry.Head, eventItem.Entry.Id) : "";
         FillStartFlags();
         FillCast();
         Simulate();

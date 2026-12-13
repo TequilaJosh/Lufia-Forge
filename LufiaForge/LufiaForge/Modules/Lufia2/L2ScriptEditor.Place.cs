@@ -71,7 +71,8 @@ public partial class L2ScriptEditor
             edit.Apply(_rom);
             _main.NotifyRomModified($"Lufia II: map {_map:X2} area {id}");
             ReadPlaces();
-            Finish(b => _placeField.Def.Set(b, id), $"area {id} ({_placeRect.X1}, {_placeRect.Y1})-({_placeRect.X2 - 1}, {_placeRect.Y2 - 1})");
+            var areaDef = _placeField.Def;   // (Finish lets go of the field before it edits the bytes)
+            Finish(b => areaDef.Set(b, id), $"area {id} ({_placeRect.X1}, {_placeRect.Y1})-({_placeRect.X2 - 1}, {_placeRect.Y2 - 1})");
         }
         catch (Exception ex) { PlaceInfo = "Not written: " + ex.Message; }
     }

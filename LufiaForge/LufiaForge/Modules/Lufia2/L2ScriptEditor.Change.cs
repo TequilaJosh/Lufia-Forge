@@ -154,6 +154,8 @@ public partial class L2ScriptEditor
                 var bytes = (byte[])_changeEditStep.Bytes.Clone(); bytes[1] = (byte)ontoArea; bytes[2] = (byte)lookArea; _changeEditStep.Bytes = bytes;
                 Changed(true);
             }
+            // (a step being changed that's no longer in the event gets no new step instead: that made it twice)
+            else if (_changeEditStep != null) { Status = $"Areas {ontoArea} and {lookArea} written to map {_map:X2}, but the step being changed isn't in the event any more."; return; }
             else Insert(_changeInsertAt, new L2Step { Bytes = new byte[] { 0x43, (byte)ontoArea, (byte)lookArea } });
             StageInfo = $"From this step the map shows the look of ({lookX}, {lookY}) at ({_changeArea.X1}, {_changeArea.Y1}), walls too (areas {lookArea} and {ontoArea}). " +
                         "The change stays until the map loads again; for good, set a story flag and do it again in the map's \"when shown\" event.";
